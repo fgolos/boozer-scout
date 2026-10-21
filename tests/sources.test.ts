@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { parseAmberdrinks } from '@/lib/sources/amberdrinks'
 import { parseBalticXl } from '@/lib/sources/balticxl'
 import { parseDrinkas } from '@/lib/sources/drinkas'
 import { parseGerimas } from '@/lib/sources/gerimas'
@@ -60,11 +61,45 @@ describe('source parsers (saved fixtures)', () => {
     })
   })
 
+  it('amberdrinks html', () => {
+    const offers = parseAmberdrinks(fixture('amberdrinks.html'))
+    expect(offers.length).toBeGreaterThan(5)
+    expect(offers.find((o) => o.title === 'Rooster Rojo Blanco')).toMatchObject({
+      price: 3.09,
+      volumeL: 0.05,
+      abv: 38,
+      inStock: true,
+      url: 'https://www.amberdrinks.lt/tequila-rooster-rojo-blanco-0-8',
+    })
+    expect(offers.find((o) => o.title === 'Rooster Rojo Ahumado')).toMatchObject({ price: 33.99, volumeL: 0.7, abv: 40 })
+  })
+
   it('pricelio json skips chains with dedicated adapters and maps the rest', () => {
     const offers = parsePricelio(json('pricelio.json'), 'campari')
     expect(offers.map((o) => o.storeId)).toEqual(['iki', 'maxima'])
     expect(offers[1]).toMatchObject({ price: 19.99, regularPrice: 24.95, volumeL: 0.7, storeName: 'Maxima / Barbora' })
     expect(offers[1].url).toBe('https://barbora.lt/paieska?q=campari')
+  })
+
+  it('pricelio json maps the Promo Cash&Carry chain to the epromo store', () => {
+    const offers = parsePricelio(
+      [
+        {
+          name: 'Alus CORONA Cero 330 ml',
+          image_url: null,
+          pack_size_value: 330,
+          pack_size_unit: 'ml',
+          best_price: 1.19,
+          best_source: 'FLYER',
+          store_chain: 'Promo Cash&Carry',
+          old_price: 1.59,
+          actual_price: null,
+          updated_at: null,
+        },
+      ],
+      'corona',
+    )
+    expect(offers[0]).toMatchObject({ storeId: 'epromo', storeName: 'Promo Cash&Carry', channel: 'offline', volumeL: 0.33 })
   })
 })
 

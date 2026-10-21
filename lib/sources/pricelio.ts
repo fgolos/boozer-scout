@@ -16,7 +16,13 @@ type PricelioItem = {
   updated_at: string | null
 }
 
-const CHAIN_IDS: Record<string, string> = { maxima: 'maxima', barbora: 'maxima', rimi: 'rimi', iki: 'iki' }
+const CHAIN_IDS: Record<string, string> = {
+  maxima: 'maxima',
+  barbora: 'maxima',
+  rimi: 'rimi',
+  iki: 'iki',
+  'promo cash&carry': 'epromo',
+}
 const UNIT_TO_L: Record<string, number> = { ml: 0.001, cl: 0.01, l: 1 }
 
 /** Chains covered by a dedicated adapter; their Pricelio rows are skipped to avoid duplicates. */

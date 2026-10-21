@@ -33,15 +33,27 @@ source in parallel, streams results back as they arrive and tells you where it's
 | [Anereta](https://www.anereta.lt) | Anereta | WooCommerce Store API |
 | [Bottlery](https://bottlery.eu) | Bottlery | WooCommerce Store API |
 | [Baltic XL](https://www.balticxl.lt) | Baltic XL | HTML search page |
+| [Amber Drinks](https://www.amberdrinks.lt) | Amber Drinks | Magento HTML search page |
 
-\* whatever chains Pricelio happens to cover for a given product.
+\* whatever chains Pricelio happens to cover for a given product. Promo Cash&Carry (epromo.lt) is one of
+them, but **only for non-alcoholic items** (tonic, soda) — confirmed it never returns alcohol for this
+chain even though epromo.lt does stock spirits; see the "revisit later" list below.
 
 Delivery fees used for ranking are on the in-app **Stores** page (`lib/stores.ts`, with source links).
 They assume a Vilnius courier delivery; when a store's fee is unknown a typical €4.99 is assumed and
 labelled "est.".
 
-**Not covered (yet):** Barbora directly (bot-protected), Vynoteka (API hangs), Krepza and KurPigiausia
-(client-rendered), Norfa and Lidl directly (no public prices).
+**Not covered (yet):** Barbora directly (bot-protected; its prices do arrive via Pricelio, see above),
+Vynoteka (internal API hangs), Krepza and KurPigiausia (client-rendered), Norfa and Lidl directly (no public
+prices).
+
+**Revisit later:**
+- **Promo Cash&Carry (epromo.lt)** — Cloudflare-blocked like Bottlery, *and* prices are only visible to
+  logged-in accounts, which is a bigger lift (and a different risk profile, using personal credentials) than
+  the other adapters. Pricelio covers the chain but excludes all its alcohol, so it's effectively not a
+  usable liquor source today — only occasionally useful for mixers.
+- **Sangaida.lt** — custom-built, client-rendered front end; no spirits anyway (mixers/syrups only), worth a
+  look if that category gets added.
 
 ## Getting started
 

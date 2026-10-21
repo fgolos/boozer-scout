@@ -132,6 +132,46 @@ export const STORES: Record<string, StoreInfo> = {
       source: 'https://intercom.help/lastmile/lt/articles/6398007-kiek-kainuoja-prekiu-pristatymas',
     },
   },
+  amberdrinks: {
+    id: 'amberdrinks',
+    name: 'Amber Drinks',
+    homepage: 'https://www.amberdrinks.lt',
+    searchUrl: (q) => `https://www.amberdrinks.lt/catalogsearch/result/?q=${enc(q)}`,
+    channels: ['online'],
+    shipping: {
+      deliveryFee: 5,
+      freeOver: 50,
+      minOrder: null,
+      notes: 'Courier LT-wide, next business day in Vilnius. Skews whisky/vodka/wine/cocktail kits.',
+      source: 'https://www.amberdrinks.lt/terms-and-conditions/',
+    },
+  },
+  // Not scraped directly — its own Cloudflare rule returns 403 (same pattern as Bottlery), and prices are
+  // only visible to logged-in accounts anyway. Pricelio covers it, but only for non-alcoholic items (soda,
+  // tonic water); confirmed it never returns alcohol for this chain (checked 25 common spirit brands).
+  // So in practice this store is NOT a usable alcohol/liquor source today — only occasionally for mixers.
+  // Revisit later if a login-based scrape or a different data source becomes worthwhile.
+  epromo: {
+    id: 'epromo',
+    name: 'Promo Cash&Carry',
+    homepage: 'https://epromo.lt',
+    channels: ['offline'],
+    shipping: {
+      deliveryFee: null,
+      freeOver: null,
+      minOrder: null,
+      pickup: {
+        fee: 0,
+        minOrder: null,
+        locations: [{ city: 'Vilnius' }, { city: 'Kaunas' }, { city: 'Klaipėda' }, { city: 'Panevėžys' }, { city: 'Alytus' }],
+      },
+      notes:
+        'Wholesale cash & carry chain (Sanitex); a free client card is needed in-store, and prices are only ' +
+        'visible when logged in. Pricelio covers only non-alcoholic items (soda, tonic) for this chain, as ' +
+        'occasional flyer promos — not a live feed, and never alcohol.',
+      source: 'https://play.google.com/store/apps/details?id=com.mobile.sanitex.promocashcarry',
+    },
+  },
 }
 
 const UNKNOWN_SHIPPING: ShippingPolicy = { deliveryFee: null, freeOver: null, minOrder: null }

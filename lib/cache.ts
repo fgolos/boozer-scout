@@ -11,7 +11,7 @@ export interface Cache {
   clear(): Promise<void>
 }
 
-/** JSON-file cache. Swap for a Redis/Supabase implementation of `Cache` when deploying to Vercel. */
+/** JSON-file cache. On Vercel it lives in the per-instance temp dir, so it's best-effort; swap for Redis/Supabase for a shared cache. */
 export class FileCache implements Cache {
   constructor(private readonly dir: string) {}
 

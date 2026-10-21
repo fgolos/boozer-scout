@@ -1,3 +1,5 @@
+import https from 'node:https'
+import { SocksProxyAgent } from 'socks-proxy-agent'
 import type { Offer } from '../types'
 
 export type SourceAdapter = {
@@ -9,7 +11,56 @@ export type SourceAdapter = {
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
 
-export async function fetchText(url: string, signal: AbortSignal, accept = 'text/html,application/json'): Promise<string> {
+// A few stores sit behind Cloudflare rules that block cloud/datacenter IPs (e.g. Vercel's) but allow
+// residential ones. Routing just those requests through a residential SOCKS5 proxy (e.g. NordVPN's,
+// see NORD_SOCKS_* below) works around it. Unset -> those sources just use a direct fetch, as before.
+let proxyAgent: SocksProxyAgent | null | undefined
+function getProxyAgent(): SocksProxyAgent | null {
+  if (proxyAgent !== undefined) return proxyAgent
+  const user = process.env.NORD_SOCKS_USER
+  const pass = process.env.NORD_SOCKS_PASS
+  const host = process.env.NORD_SOCKS_HOST ?? 'se.socks.nordhold.net:1080'
+  proxyAgent = user && pass ? new SocksProxyAgent(`socks5h://${encodeURIComponent(user)}:${encodeURIComponent(pass)}@${host}`) : null
+  return proxyAgent
+}
+
+/** Node's `https` + a SOCKS5 agent; `fetch` (undici) doesn't support SOCKS dispatchers directly. */
+function fetchViaProxyAgent(url: string, signal: AbortSignal, agent: SocksProxyAgent, accept: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      url,
+      { agent, headers: { 'user-agent': UA, accept, 'accept-language': 'lt,en;q=0.8', 'accept-encoding': 'identity' } },
+      (res) => {
+        if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume()
+          fetchViaProxyAgent(new URL(res.headers.location, url).toString(), signal, agent, accept).then(resolve, reject)
+          return
+        }
+        if (!res.statusCode || res.statusCode >= 400) {
+          res.resume()
+          reject(new Error(`HTTP ${res.statusCode}`))
+          return
+        }
+        const chunks: Buffer[] = []
+        res.on('data', (c: Buffer) => chunks.push(c))
+        res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+        res.on('error', reject)
+      },
+    )
+    req.on('error', reject)
+    signal.addEventListener('abort', () => req.destroy(new Error('Timed out')), { once: true })
+    req.end()
+  })
+}
+
+export async function fetchText(
+  url: string,
+  signal: AbortSignal,
+  accept = 'text/html,application/json',
+  opts: { viaProxy?: boolean } = {},
+): Promise<string> {
+  const agent = opts.viaProxy ? getProxyAgent() : null
+  if (agent) return fetchViaProxyAgent(url, signal, agent, accept)
   const res = await fetch(url, {
     signal,
     headers: { 'user-agent': UA, accept, 'accept-language': 'lt,en;q=0.8' },
@@ -20,8 +71,8 @@ export async function fetchText(url: string, signal: AbortSignal, accept = 'text
   return res.text()
 }
 
-export async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
-  return JSON.parse(await fetchText(url, signal, 'application/json')) as T
+export async function fetchJson<T>(url: string, signal: AbortSignal, opts?: { viaProxy?: boolean }): Promise<T> {
+  return JSON.parse(await fetchText(url, signal, 'application/json', opts)) as T
 }
 
 const TRACKING_PARAMS = /^(search|q|utm_.*|_.*)$/

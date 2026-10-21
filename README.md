@@ -64,14 +64,18 @@ npm run dev        # http://localhost:3000
 | --- | --- | --- |
 | `CACHE_TTL_HOURS` | `12` | How long search results are cached per source |
 | `CACHE_DIR` | `.cache/search` (OS temp dir on Vercel) | Where the file cache lives |
+| `NORD_SOCKS_USER` / `NORD_SOCKS_PASS` | — | NordVPN **service credentials** (Nord Account → Advanced settings → Set up manually → Service credentials — not your login). Routes Pricelio and Bottlery through a residential SOCKS5 proxy; see below. |
+| `NORD_SOCKS_HOST` | `se.socks.nordhold.net:1080` | SOCKS5 proxy host:port, if you want a different NordVPN exit than Sweden |
 
 ## Deployment
 
 Deployed on Vercel (Hobby, region `arn1` – Stockholm): **https://boozer-scout.vercel.app**. Every push to `main`
 deploys automatically; manual deploy: `npx vercel deploy --prod`.
 
-Known limitation: **Pricelio** (Maxima/Iki/…) and **Bottlery** sit behind Cloudflare, which blocks requests from
-cloud servers (HTTP 403). They work when running locally (`npm run dev`) but show ✗ on the hosted site. The cache
+Known limitation: **Pricelio** (Maxima/Iki/…) and **Bottlery** sit behind Cloudflare rules that block requests from
+cloud/datacenter IPs (including Vercel's) but allow residential ones. Both are routed through a residential SOCKS5
+proxy (NordVPN's, see `NORD_SOCKS_*` above) to get around this — set those env vars in the Vercel project settings
+too. Without them, those two sources simply fall back to a direct fetch (fine locally, blocked on Vercel). The cache
 on Vercel is per-instance and best-effort.
 
 ## How it works

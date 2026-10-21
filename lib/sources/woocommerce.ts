@@ -53,16 +53,17 @@ export function parseWoo(products: WooProduct[], storeId: string): Offer[] {
   })
 }
 
-export function createWooAdapter(storeId: string, baseUrl: string): SourceAdapter {
+export function createWooAdapter(storeId: string, baseUrl: string, viaProxy = false): SourceAdapter {
   return {
     id: storeId,
     name: getStore(storeId).name,
     async search(query, signal) {
       const url = `${baseUrl}/wp-json/wc/store/v1/products?per_page=30&search=${encodeURIComponent(query)}`
-      return parseWoo(await fetchJson<WooProduct[]>(url, signal), storeId)
+      return parseWoo(await fetchJson<WooProduct[]>(url, signal, { viaProxy }), storeId)
     },
   }
 }
 
 export const anereta = createWooAdapter('anereta', 'https://www.anereta.lt')
-export const bottlery = createWooAdapter('bottlery', 'https://bottlery.eu')
+// Bottlery's Cloudflare rule blocks cloud/datacenter IPs; route it through a residential proxy (see lib/sources/http.ts).
+export const bottlery = createWooAdapter('bottlery', 'https://bottlery.eu', true)

@@ -61,6 +61,6 @@ export const pricelio: SourceAdapter = {
   name: 'Pricelio (Maxima, Iki, …)',
   async search(query, signal) {
     const url = `https://pricelio.app/api/search?q=${encodeURIComponent(query)}`
-    return parsePricelio(await fetchJson<PricelioItem[]>(url, signal), query)
+    return parsePricelio(await fetchJson<PricelioItem[]>(url, signal, { viaProxy: true }), query)
   },
 }

@@ -80,7 +80,8 @@ export default function StoresPage() {
           </ul>
           <p className="text-xs text-gray-400">
             Pricelio aggregates the big chains (Maxima/Barbora, Iki, Intermarket, Promo Cash&amp;Carry…) including in-store
-            prices. Results are cached for 12 h (set <code>CACHE_TTL_HOURS</code> to change).
+            prices. Results are cached for 12 h (set <code>CACHE_TTL_HOURS</code> to change). Pricelio and Bottlery are
+            routed through a residential proxy to get past a Cloudflare rule that blocks cloud IPs.
           </p>
         </section>
       </main>

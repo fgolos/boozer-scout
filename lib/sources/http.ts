@@ -13,7 +13,8 @@ const UA =
 
 // A few stores sit behind Cloudflare rules that block cloud/datacenter IPs (e.g. Vercel's) but allow
 // residential ones. Routing just those requests through a residential SOCKS5 proxy (e.g. NordVPN's,
-// see NORD_SOCKS_* below) works around it. Unset -> those sources just use a direct fetch, as before.
+// see NORD_SOCKS_* below) works around it. If the proxy itself can't connect (e.g. a network that
+// blocks the SOCKS5 protocol), fetchText retries directly. Unset -> always a direct fetch, as before.
 let proxyAgent: SocksProxyAgent | null | undefined
 function getProxyAgent(): SocksProxyAgent | null {
   if (proxyAgent !== undefined) return proxyAgent
@@ -53,14 +54,7 @@ function fetchViaProxyAgent(url: string, signal: AbortSignal, agent: SocksProxyA
   })
 }
 
-export async function fetchText(
-  url: string,
-  signal: AbortSignal,
-  accept = 'text/html,application/json',
-  opts: { viaProxy?: boolean } = {},
-): Promise<string> {
-  const agent = opts.viaProxy ? getProxyAgent() : null
-  if (agent) return fetchViaProxyAgent(url, signal, agent, accept)
+async function directFetch(url: string, signal: AbortSignal, accept: string): Promise<string> {
   const res = await fetch(url, {
     signal,
     headers: { 'user-agent': UA, accept, 'accept-language': 'lt,en;q=0.8' },
@@ -69,6 +63,27 @@ export async function fetchText(
   })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.text()
+}
+
+export async function fetchText(
+  url: string,
+  signal: AbortSignal,
+  accept = 'text/html,application/json',
+  opts: { viaProxy?: boolean } = {},
+): Promise<string> {
+  const agent = opts.viaProxy ? getProxyAgent() : null
+  if (!agent) return directFetch(url, signal, accept)
+  try {
+    return await fetchViaProxyAgent(url, signal, agent, accept)
+  } catch (proxyErr) {
+    // Some networks (e.g. corporate firewalls) block the proxy protocol itself while still
+    // allowing plain HTTPS browsing, so a direct fetch may succeed even when the proxy can't connect.
+    try {
+      return await directFetch(url, signal, accept)
+    } catch {
+      throw proxyErr
+    }
+  }
 }
 
 export async function fetchJson<T>(url: string, signal: AbortSignal, opts?: { viaProxy?: boolean }): Promise<T> {

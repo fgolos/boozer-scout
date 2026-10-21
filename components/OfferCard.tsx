@@ -48,7 +48,7 @@ export function FulfilmentBadges({ offer: o }: { offer: RankedOffer }) {
   const pickupFee = getStore(o.storeId).shipping.pickup?.fee ?? 0
   return (
     <>
-      <Badge tone={o.fulfilment === 'pickup' ? 'green' : o.fulfilment === 'store' ? 'indigo' : 'gray'}>
+      <Badge tone={o.fulfilment === 'pickup' ? 'green' : 'gray'}>
         {fulfilmentIcon(o)} {shippingLabel(o)}
       </Badge>
       {o.fulfilment === 'pickup' && o.deliveryCost > 0 && (
@@ -65,7 +65,10 @@ export function FulfilmentBadges({ offer: o }: { offer: RankedOffer }) {
 }
 
 export default function OfferCard({ offer: o, rank, options, range, barMax, muted }: Props) {
+  // The headline €/L and the "/bottle" total both follow the shelf-vs-incl.-delivery lens (FilterBar's
+  // "Shelf price" / "+ Delivery" toggle), so the two numbers shown always describe the same scenario.
   const perL = options.includeShipping ? o.effectivePerL : o.shelfPerL
+  const bottleTotal = options.includeShipping ? o.effectiveTotal : o.price
   const color = muted ? '#9ca3af' : heatColor(priceHeat(perL, range))
   const width = perL != null && barMax ? Math.max(6, (perL / barMax) * 100) : 0
 
@@ -99,21 +102,24 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, mute
               <span className="text-sm font-medium text-gray-900 line-clamp-2">{o.title}</span>
             )}
           </div>
-          <div className="text-right shrink-0">
-            <div className="text-base font-bold font-mono">{formatEur(o.price)}</div>
-            {o.regularPrice != null && (
-              <div className="text-[11px] text-gray-400 line-through font-mono">{formatEur(o.regularPrice)}</div>
-            )}
+          {!o.inStock && <Badge tone="red">out of stock</Badge>}
+        </div>
+
+        {/* Hero row: €/L is the primary number (what you compare bottles by); €/bottle is secondary context. */}
+        <div className="mt-1.5 flex items-end gap-3 flex-wrap">
+          <div className="flex items-baseline gap-0.5" style={{ color }}>
+            <span className="text-2xl font-extrabold font-mono leading-none">{perL != null ? formatEur(perL) : '€?'}</span>
+            <span className="text-xs font-bold">/L</span>
+          </div>
+          <div className="text-sm text-gray-500 font-mono leading-tight">
+            {formatEur(bottleTotal)}
+            <span className="font-sans text-gray-400"> / {formatVolume(o.volumeL, o.packCount)}</span>
+            {o.regularPrice != null && <span className="ml-1.5 line-through text-gray-400">{formatEur(o.regularPrice)}</span>}
           </div>
         </div>
 
-        <div className="mt-1.5 flex items-center gap-2">
-          <div className="flex-1 h-2 rounded-full bg-gray-100 overflow-hidden">
-            <div className="h-full rounded-full transition-all" style={{ width: `${width}%`, backgroundColor: color }} />
-          </div>
-          <span className="text-xs font-mono font-semibold shrink-0 w-20 text-right" style={{ color }}>
-            {perL != null ? `${formatEur(perL)}/L` : '€?/L'}
-          </span>
+        <div className="mt-1 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+          <div className="h-full rounded-full transition-all" style={{ width: `${width}%`, backgroundColor: color }} />
         </div>
 
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
@@ -125,7 +131,6 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, mute
             <Badge tone="amber">free delivery if +{formatEur(o.toFreeShipping)}</Badge>
           )}
           {o.belowMinOrder != null && <Badge tone="amber">min. order {formatEur(o.belowMinOrder)}</Badge>}
-          {!o.inStock && <Badge tone="red">out of stock</Badge>}
           {o.match.reason && <Badge>{o.match.reason}</Badge>}
           {o.sourceId !== o.storeId && <Badge>via {o.sourceId}</Badge>}
         </div>

@@ -5,13 +5,12 @@ import { DEFAULT_RANK_OPTIONS } from './scoring'
 
 export type Prefs = {
   city: string | null
-  allowPickup: boolean
 }
 
 export const PREFS_KEY = 'boozer-scout:prefs'
 export const CITIES = ['Vilnius', 'Kaunas', 'Klaipėda', 'Šiauliai', 'Panevėžys', 'Trakai']
 
-const DEFAULT_PREFS: Prefs = { city: DEFAULT_RANK_OPTIONS.city, allowPickup: DEFAULT_RANK_OPTIONS.allowPickup }
+const DEFAULT_PREFS: Prefs = { city: DEFAULT_RANK_OPTIONS.city }
 const listeners = new Set<() => void>()
 let snapshot: Prefs | null = null
 

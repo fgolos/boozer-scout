@@ -49,25 +49,40 @@ describe('rankOffers', () => {
     offer({ storeId: 'rimi', title: 'Campari 1l', price: 15, inStock: false }),
   ]
 
-  it('ranks by effective price per litre including shipping', () => {
+  it('ranks by shelf price per litre by default (delivery excluded)', () => {
     const r = rankOffers(offers, q, DEFAULT_RANK_OPTIONS)
-    expect(r.exact.map((o) => o.storeId)).toEqual(['maxima', 'drinkas', 'gerimas', 'rimi'])
-    expect(r.bestValue?.storeId).toBe('maxima')
+    expect(r.exact.map((o) => o.storeId)).toEqual(['drinkas', 'gerimas', 'maxima', 'rimi'])
+    expect(r.bestValue?.storeId).toBe('drinkas')
     expect(r.lowestTotal?.storeId).toBe('maxima')
     expect(r.related.map((o) => o.title)).toEqual(['Likeris Campari Bitter Mini'])
     expect(r.sizes).toEqual([0.7, 1])
   })
 
-  it('can ignore shipping', () => {
-    const r = rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, includeShipping: false })
-    expect(r.exact[0].storeId).toBe('drinkas')
-    expect(r.exact[0].shelfPerL).toBeCloseTo(23.99)
-    expect(r.bestValue?.storeId).toBe('drinkas')
+  it('moves minis to related once a full-size alternative exists, but keeps them exact otherwise', () => {
+    const mini = offer({ storeId: 'drinkas', title: 'Campari Bitter 0.05l', price: 2.99, volumeL: 0.05 })
+    const withFullSize = rankOffers([...offers, mini], q, DEFAULT_RANK_OPTIONS)
+    expect(withFullSize.exact.some((o) => o.volumeL === 0.05)).toBe(false)
+    expect(withFullSize.related.find((o) => o.volumeL === 0.05)?.match.reason).toBe('small bottle')
+    expect(withFullSize.sizes).not.toContain(0.05)
+
+    const onlyMini = rankOffers([mini], q, DEFAULT_RANK_OPTIONS)
+    expect(onlyMini.exact.map((o) => o.volumeL)).toEqual([0.05])
   })
 
-  it('filters by channel and size', () => {
-    expect(rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, channel: 'offline' }).exact.map((o) => o.storeId)).toEqual(['maxima'])
-    expect(rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, sizeL: 0.7 }).exact.map((o) => o.storeId)).toEqual(['maxima'])
+  it('can rank by effective price per litre including shipping', () => {
+    const r = rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, includeShipping: true })
+    expect(r.exact.map((o) => o.storeId)).toEqual(['maxima', 'drinkas', 'gerimas', 'rimi'])
+    expect(r.bestValue?.storeId).toBe('maxima')
+  })
+
+  it('filters by one or more sizes at once', () => {
+    expect(rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, sizeFilter: [0.7] }).exact.map((o) => o.storeId)).toEqual(['maxima'])
+    expect(rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, sizeFilter: [0.7, 1] }).exact.map((o) => o.storeId)).toEqual([
+      'drinkas',
+      'gerimas',
+      'maxima',
+      'rimi',
+    ])
   })
 
   it('computes discount, free-shipping gap and min-order flags', () => {
@@ -122,13 +137,6 @@ describe('rankOffers', () => {
       const inKaunas = rankOffers([drinkas], q, { ...DEFAULT_RANK_OPTIONS, city: 'kaunas' }).exact[0]
       expect(inKaunas.fulfilment).toBe('pickup')
       expect(inKaunas.effectiveTotal).toBe(23.99)
-    })
-
-    it('can be switched off', () => {
-      const b = rankOffers([baltic], q, { ...DEFAULT_RANK_OPTIONS, allowPickup: false }).exact[0]
-      expect(b.fulfilment).toBe('delivery')
-      expect(b.pickupHere?.city).toBe('Vilnius')
-      expect(b.effectiveTotal).toBeCloseTo(26.98)
     })
   })
 

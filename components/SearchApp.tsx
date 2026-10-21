@@ -2,12 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import BestPicks from '@/components/BestPicks'
 import EmptyState from '@/components/EmptyState'
 import ErrorAlert from '@/components/ErrorAlert'
-import FilterBar from '@/components/FilterBar'
 import OfferCard from '@/components/OfferCard'
 import RecentSearches from '@/components/RecentSearches'
+import ResultsToolbar from '@/components/ResultsToolbar'
 import SearchBox from '@/components/SearchBox'
 import SourceStatusBar from '@/components/SourceStatusBar'
 import { recordBest, recordSearch, removeEntry, togglePin } from '@/lib/history'
@@ -34,8 +33,8 @@ export default function SearchApp() {
   const setOptions = (next: RankOptions | ((o: RankOptions) => RankOptions)) => {
     const value = typeof next === 'function' ? next(options) : next
     setViewOptions(value)
-    if (value.city !== prefs.city || value.allowPickup !== prefs.allowPickup) {
-      updatePrefs({ city: value.city, allowPickup: value.allowPickup })
+    if (value.city !== prefs.city) {
+      updatePrefs({ city: value.city })
     }
   }
   const [showAll, setShowAll] = useState(false)
@@ -47,7 +46,7 @@ export default function SearchApp() {
   )
 
   const runSearch = (q: string) => {
-    setOptions((o) => ({ ...o, sizeL: null }))
+    setOptions((o) => ({ ...o, sizeFilter: [] }))
     setShowAll(false)
     setNonce(0)
     router.push(`${pathname}?q=${encodeURIComponent(q)}`)
@@ -71,7 +70,6 @@ export default function SearchApp() {
   }, [state.done, state.error, query, best, updateHistory])
 
   const perLOf = (o: (typeof ranked.exact)[number]) => (options.includeShipping ? o.effectivePerL : o.shelfPerL)
-  const runnerUp = best ? ranked.exact.find((o) => o.inStock && o.storeId !== best.storeId && perLOf(o) != null) : undefined
   const barMax = Math.max(0, ...[...ranked.exact, ...ranked.related].map((o) => perLOf(o) ?? 0)) || null
   const visible = showAll ? ranked.exact : ranked.exact.slice(0, PAGE)
   const oldest = state.sources.reduce<string | null>(
@@ -132,23 +130,9 @@ export default function SearchApp() {
             </div>
           )}
 
-          {(ranked.exact.length > 0 || ranked.related.length > 0 || state.offers.length > 0) && (
-            <FilterBar options={options} sizes={ranked.sizes} onChange={setOptions} />
-          )}
-
-          <BestPicks
-            bestValue={best}
-            lowestTotal={ranked.lowestTotal}
-            runnerUpPerL={runnerUp ? perLOf(runnerUp) : null}
-            options={options}
-          />
-
           {ranked.exact.length > 0 && (
             <section className="space-y-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                {ranked.exact.length} offers · ranked by {options.sort === 'perL' ? '€ per litre' : 'price'}
-                {options.includeShipping ? ' incl. delivery' : ''}
-              </h2>
+              <ResultsToolbar count={ranked.exact.length} sizes={ranked.sizes} options={options} onChange={setOptions} />
               {visible.map((o, i) => (
                 <OfferCard key={o.key} offer={o} rank={i + 1} options={options} range={ranked.perLRange} barMax={barMax} />
               ))}

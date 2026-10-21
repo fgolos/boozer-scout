@@ -1,7 +1,7 @@
 import type { MatchResult, ParsedQuery } from './match'
 import { matchOffer } from './match'
 import { getStore } from './stores'
-import type { Channel, Offer, PickupLocation } from './types'
+import type { Offer, PickupLocation } from './types'
 
 export type SortMode = 'perL' | 'total'
 
@@ -10,23 +10,20 @@ export const ESTIMATED_DELIVERY_FEE = 4.99
 
 export type RankOptions = {
   includeShipping: boolean
-  channel: Channel | 'all'
-  sizeL: number | null
+  /** Bottle sizes to keep (litres); empty means any size. */
+  sizeFilter: number[]
   sort: SortMode
-  /** Where the user lives; enables free click & collect where the store has a pickup point there. */
+  /** Where the user lives; a store's free/cheapest pickup there is always preferred over courier delivery. */
   city: string | null
-  allowPickup: boolean
 }
 
 export const DEFAULT_CITY = 'Vilnius'
 
 export const DEFAULT_RANK_OPTIONS: RankOptions = {
-  includeShipping: true,
-  channel: 'all',
-  sizeL: null,
+  includeShipping: false,
+  sizeFilter: [],
   sort: 'perL',
   city: DEFAULT_CITY,
-  allowPickup: true,
 }
 
 export type Fulfilment = 'delivery' | 'pickup' | 'store'
@@ -91,7 +88,7 @@ export function enrichOffer(offer: Offer, match: MatchResult, opts: RankOptions 
   const pickupHere = online ? pickupIn(offer.storeId, opts.city) : null
   const pickupElsewhere =
     online && !pickupHere && policy.pickup ? policy.pickup.locations.map((l) => l.city) : []
-  const usePickup = pickupHere != null && opts.allowPickup && policy.pickup!.fee <= deliveryCost
+  const usePickup = pickupHere != null && policy.pickup!.fee <= deliveryCost
 
   const fulfilment: Fulfilment = !online ? 'store' : usePickup ? 'pickup' : 'delivery'
   const shipping = fulfilment === 'pickup' ? policy.pickup!.fee : deliveryCost
@@ -164,11 +161,23 @@ export function rankOffers(offers: Offer[], query: ParsedQuery, opts: RankOption
     enriched.push(ranked)
   }
 
-  const filtered = enriched.filter(
-    (o) =>
-      (opts.channel === 'all' || o.channel === opts.channel) &&
-      (opts.sizeL == null || (o.volumeL != null && Math.abs(o.volumeL - opts.sizeL) < 0.001)),
-  )
+  // Minis/samples (e.g. a 50 ml Campari) clutter the list and can even look like "the cheapest bottle"
+  // by raw price. Move them into "related" — but only when a full-size alternative actually exists for
+  // this query; if every result is small (e.g. a product that only ever comes in minis), show them as-is.
+  const hasFullSize = enriched.some((o) => o.match.kind === 'exact' && o.volumeL != null && o.volumeL >= FULL_SIZE_L)
+  if (hasFullSize) {
+    for (const o of enriched) {
+      if (o.match.kind === 'exact' && o.volumeL != null && o.volumeL < FULL_SIZE_L) {
+        o.match = { ...o.match, kind: 'related', reason: 'small bottle' }
+      }
+    }
+  }
+
+  const filtered = enriched.filter((o) => {
+    if (opts.sizeFilter.length === 0) return true
+    const v = o.volumeL
+    return v != null && opts.sizeFilter.some((s) => Math.abs(v - s) < 0.001)
+  })
   const cmp = (a: RankedOffer, b: RankedOffer) => compareOffers(a, b, opts)
   const exact = filtered.filter((o) => o.match.kind === 'exact').sort(cmp)
   const related = filtered.filter((o) => o.match.kind === 'related').sort(cmp)

@@ -61,6 +61,14 @@ export const pricelio: SourceAdapter = {
   name: 'Pricelio (Maxima, Iki, …)',
   async search(query, signal) {
     const url = `https://pricelio.app/api/search?q=${encodeURIComponent(query)}`
-    return parsePricelio(await fetchJson<PricelioItem[]>(url, signal, { viaProxy: true }), query)
+    let warning: string | undefined
+    const items = await fetchJson<PricelioItem[]>(url, signal, {
+      viaProxy: true,
+      onFallback: (err) => {
+        warning = `Residential proxy failed (${err.message}); used a direct connection instead.`
+      },
+    })
+    const offers = parsePricelio(items, query)
+    return warning ? { offers, warning } : offers
   },
 }

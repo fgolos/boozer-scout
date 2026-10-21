@@ -1,5 +1,6 @@
 import type { Cache } from './cache'
 import type { SourceAdapter } from './sources'
+import { toOffers, warningOf } from './sources/http'
 import type { Offer, SourceResult } from './types'
 
 export type SearchOptions = {
@@ -28,9 +29,11 @@ export async function searchSource(
   }
 
   try {
-    const offers = await source.search(query, AbortSignal.timeout(timeoutMs))
+    const result = await source.search(query, AbortSignal.timeout(timeoutMs))
+    const offers = toOffers(result)
+    const warning = warningOf(result)
     await cache.set(key, offers).catch(() => undefined)
-    return { ...base, status: 'ok', offers, cached: false, fetchedAt: new Date().toISOString(), durationMs: Date.now() - started }
+    return { ...base, status: 'ok', offers, warning, cached: false, fetchedAt: new Date().toISOString(), durationMs: Date.now() - started }
   } catch (err) {
     const error =
       err instanceof Error ? (err.name === 'TimeoutError' ? 'Timed out' : err.message) : 'Unknown error'

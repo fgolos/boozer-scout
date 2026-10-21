@@ -59,7 +59,15 @@ export function createWooAdapter(storeId: string, baseUrl: string, viaProxy = fa
     name: getStore(storeId).name,
     async search(query, signal) {
       const url = `${baseUrl}/wp-json/wc/store/v1/products?per_page=30&search=${encodeURIComponent(query)}`
-      return parseWoo(await fetchJson<WooProduct[]>(url, signal, { viaProxy }), storeId)
+      let warning: string | undefined
+      const products = await fetchJson<WooProduct[]>(url, signal, {
+        viaProxy,
+        onFallback: (err) => {
+          warning = `Residential proxy failed (${err.message}); used a direct connection instead.`
+        },
+      })
+      const offers = parseWoo(products, storeId)
+      return warning ? { offers, warning } : offers
     },
   }
 }

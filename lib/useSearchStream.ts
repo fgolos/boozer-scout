@@ -10,6 +10,7 @@ export type SourceState = {
   count: number
   cached: boolean
   error?: string
+  warning?: string
   fetchedAt?: string
   durationMs?: number
 }
@@ -30,7 +31,7 @@ function applyResult(state: SearchState, r: SourceResult): SearchState {
     offers: [...state.offers, ...r.offers],
     sources: state.sources.map((s) =>
       s.id === r.sourceId
-        ? { ...s, status: r.status, count: r.offers.length, cached: r.cached, error: r.error, fetchedAt: r.fetchedAt, durationMs: r.durationMs }
+        ? { ...s, status: r.status, count: r.offers.length, cached: r.cached, error: r.error, warning: r.warning, fetchedAt: r.fetchedAt, durationMs: r.durationMs }
         : s,
     ),
   }

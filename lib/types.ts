@@ -59,6 +59,8 @@ export type SourceResult = {
   status: Exclude<SourceStatus, 'pending'>
   offers: Offer[]
   error?: string
+  /** Set when the result is degraded but not an error (e.g. a proxy fallback kicked in). */
+  warning?: string
   cached: boolean
   fetchedAt: string
   durationMs: number

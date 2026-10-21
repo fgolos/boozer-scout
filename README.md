@@ -75,8 +75,10 @@ deploys automatically; manual deploy: `npx vercel deploy --prod`.
 Known limitation: **Pricelio** (Maxima/Iki/…) and **Bottlery** sit behind Cloudflare rules that block requests from
 cloud/datacenter IPs (including Vercel's) but allow residential ones. Both are routed through a residential SOCKS5
 proxy (NordVPN's, see `NORD_SOCKS_*` above) to get around this — set those env vars in the Vercel project settings
-too. Without them, those two sources simply fall back to a direct fetch (fine locally, blocked on Vercel). The cache
-on Vercel is per-instance and best-effort.
+too. If the proxy itself can't connect (expired credentials, a network that blocks the protocol, …), each request
+retries directly; if that also works, the store still shows results but its status chip turns amber (⚠) with the
+proxy error in the tooltip, and the failure is logged server-side — so a broken proxy won't go unnoticed even
+though it no longer breaks the search. The cache on Vercel is per-instance and best-effort.
 
 ## How it works
 

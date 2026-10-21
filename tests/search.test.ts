@@ -33,6 +33,12 @@ describe('searchSource', () => {
     expect(await searchSource(slow, 'x', { cache, ttlMs: 1, timeoutMs: 20 })).toMatchObject({ status: 'error', error: 'Timed out' })
   })
 
+  it('carries a warning through for degraded-but-ok results (e.g. a proxy fallback)', async () => {
+    const src = adapter('d', () => Promise.resolve({ offers: [], warning: 'used a direct connection instead' }))
+    const result = await searchSource(src, 'x', { cache, ttlMs: 60_000 })
+    expect(result).toMatchObject({ status: 'ok', warning: 'used a direct connection instead' })
+  })
+
   it('yields results in completion order', async () => {
     const delayed = (id: string, ms: number) => adapter(id, () => new Promise((r) => setTimeout(() => r([]), ms)))
     const order: string[] = []

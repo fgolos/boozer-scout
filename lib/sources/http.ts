@@ -2,10 +2,20 @@ import https from 'node:https'
 import { SocksProxyAgent } from 'socks-proxy-agent'
 import type { Offer } from '../types'
 
+export type SearchPayload = { offers: Offer[]; warning?: string }
+
 export type SourceAdapter = {
   id: string
   name: string
-  search: (query: string, signal: AbortSignal) => Promise<Offer[]>
+  search: (query: string, signal: AbortSignal) => Promise<Offer[] | SearchPayload>
+}
+
+export function toOffers(result: Offer[] | SearchPayload): Offer[] {
+  return Array.isArray(result) ? result : result.offers
+}
+
+export function warningOf(result: Offer[] | SearchPayload): string | undefined {
+  return Array.isArray(result) ? undefined : result.warning
 }
 
 const UA =
@@ -65,11 +75,13 @@ async function directFetch(url: string, signal: AbortSignal, accept: string): Pr
   return res.text()
 }
 
+export type FetchOpts = { viaProxy?: boolean; onFallback?: (proxyErr: Error) => void }
+
 export async function fetchText(
   url: string,
   signal: AbortSignal,
   accept = 'text/html,application/json',
-  opts: { viaProxy?: boolean } = {},
+  opts: FetchOpts = {},
 ): Promise<string> {
   const agent = opts.viaProxy ? getProxyAgent() : null
   if (!agent) return directFetch(url, signal, accept)
@@ -79,14 +91,20 @@ export async function fetchText(
     // Some networks (e.g. corporate firewalls) block the proxy protocol itself while still
     // allowing plain HTTPS browsing, so a direct fetch may succeed even when the proxy can't connect.
     try {
-      return await directFetch(url, signal, accept)
+      const text = await directFetch(url, signal, accept)
+      const err = proxyErr instanceof Error ? proxyErr : new Error(String(proxyErr))
+      // A broken proxy (e.g. expired NordVPN credentials) is otherwise invisible once the
+      // fallback saves the request, so log it and let the caller surface a UI warning too.
+      console.warn(`[proxy] ${url} failed via proxy (${err.message}); used a direct fetch instead`)
+      opts.onFallback?.(err)
+      return text
     } catch {
       throw proxyErr
     }
   }
 }
 
-export async function fetchJson<T>(url: string, signal: AbortSignal, opts?: { viaProxy?: boolean }): Promise<T> {
+export async function fetchJson<T>(url: string, signal: AbortSignal, opts?: FetchOpts): Promise<T> {
   return JSON.parse(await fetchText(url, signal, 'application/json', opts)) as T
 }
 

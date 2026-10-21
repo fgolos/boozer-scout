@@ -1,0 +1,42 @@
+import { mkdtempSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { FileCache } from '@/lib/cache'
+import { searchAll, searchSource } from '@/lib/search'
+import type { SourceAdapter } from '@/lib/sources'
+
+const adapter = (id: string, impl: SourceAdapter['search']): SourceAdapter => ({ id, name: id, search: impl })
+
+describe('searchSource', () => {
+  let cache: FileCache
+  beforeEach(() => {
+    cache = new FileCache(mkdtempSync(path.join(os.tmpdir(), 'scout-test-')))
+  })
+  afterEach(() => cache.clear())
+
+  it('caches results and serves them until refresh', async () => {
+    const search = vi.fn().mockResolvedValue([])
+    const src = adapter('a', search)
+    const first = await searchSource(src, 'Campari', { cache, ttlMs: 60_000 })
+    const second = await searchSource(src, ' campari ', { cache, ttlMs: 60_000 })
+    expect(first.cached).toBe(false)
+    expect(second.cached).toBe(true)
+    expect(search).toHaveBeenCalledTimes(1)
+    await searchSource(src, 'campari', { cache, ttlMs: 60_000, refresh: true })
+    expect(search).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports errors and timeouts without throwing', async () => {
+    const failing = await searchSource(adapter('b', () => Promise.reject(new Error('HTTP 403'))), 'x', { cache, ttlMs: 1 })
+    expect(failing).toMatchObject({ status: 'error', error: 'HTTP 403' })
+    const slow = adapter('c', (_q, signal) => new Promise((_r, reject) => signal.addEventListener('abort', () => reject(signal.reason))))
+    expect(await searchSource(slow, 'x', { cache, ttlMs: 1, timeoutMs: 20 })).toMatchObject({ status: 'error', error: 'Timed out' })
+  })
+
+  it('yields results in completion order', async () => {
+    const delayed = (id: string, ms: number) => adapter(id, () => new Promise((r) => setTimeout(() => r([]), ms)))
+    const order: string[] = []
+    for await (const r of searchAll([delayed('slow', 40), delayed('fast', 5)], 'q', { cache, ttlMs: 1 })) order.push(r.sourceId)
+    expect(order).toEqual(['fast', 'slow'])
+  })
+})

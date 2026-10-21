@@ -1,0 +1,94 @@
+# 🔎 Boozer Scout
+
+Find the cheapest place in Lithuania to buy a bottle of booze or a mixer — online shops **and** the big
+chains' shelf prices — ranked by **€ per litre with delivery included**.
+
+Type a product (`Campari`, `Koskenkorva 1L`, `Lillet Blanc`, `Fever-Tree tonic`…) and Boozer Scout asks every
+source in parallel, streams results back as they arrive and tells you where it's cheapest.
+
+## Features
+
+- **One search, many stores** — 7 sources queried in parallel, results stream in live with per-source status.
+- **Fair comparison** — normalises bottle sizes and multipacks, ranks by €/L incl. delivery (or €/bottle,
+  or without delivery), shows free-delivery thresholds, minimum orders and small-basket fees.
+- **Best picks** — a "Best value" hero card plus "Cheapest bottle" (full-size) at a glance; €/L heat bars on
+  every offer.
+- **Smart matching** — exact matches first; variants (Spritz, minis, 0%, RTD…), other sizes and partial
+  matches are tucked into a "related" section. Add a size to the query (`campari 1l`) to pin it.
+- **Filters** — online vs. in-store, size chips, include/exclude delivery.
+- **Search history** — recent and ⭐ pinned searches with the last best price; suggestions while typing.
+- **Caching** — results are cached per source for 12 h (prices don't change often); "Refresh prices" bypasses it.
+
+## Data sources
+
+| Source | Stores | How |
+| --- | --- | --- |
+| [Pricelio](https://pricelio.app) | Maxima/Barbora, Iki, Promo Cash&Carry, Lidl\*, … | JSON API (online and in-store prices) |
+| [Rimi](https://www.rimi.lt/e-parduotuve) | Rimi | HTML search page |
+| [Drinkas](https://drinkas.lt) | Drinkas | HTML search page (OpenCart) |
+| [Gėrimas.lt](https://gerimas.lt) | Gėrimas | Shopify `search/suggest.json` |
+| [Anereta](https://www.anereta.lt) | Anereta | WooCommerce Store API |
+| [Bottlery](https://bottlery.eu) | Bottlery | WooCommerce Store API |
+| [Baltic XL](https://www.balticxl.lt) | Baltic XL | HTML search page |
+
+\* whatever chains Pricelio happens to cover for a given product.
+
+Delivery fees used for ranking are on the in-app **Stores** page (`lib/stores.ts`, with source links).
+They assume a Vilnius courier delivery; when a store's fee is unknown a typical €4.99 is assumed and
+labelled "est.".
+
+**Not covered (yet):** Barbora directly (bot-protected), Vynoteka (API hangs), Krepza and KurPigiausia
+(client-rendered), Norfa and Lidl directly (no public prices).
+
+## Getting started
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+```
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm run build` / `npm start` | Production build / serve |
+| `npm test` | Unit tests (parsers run against saved fixtures in `tests/fixtures`) |
+| `npm run smoke` | Live smoke test hitting the real stores (`SMOKE_QUERY=aperol npm run smoke`) |
+| `npm run lint` | ESLint |
+
+### Environment variables (optional)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `CACHE_TTL_HOURS` | `12` | How long search results are cached per source |
+| `CACHE_DIR` | `.cache/search` (OS temp dir on Vercel) | Where the file cache lives |
+
+## How it works
+
+```
+Browser ──GET /api/search?q=──▶ Next.js route ──parallel──▶ source adapters (lib/sources/*)
+   ▲                                │                              │
+   └──── NDJSON stream ◀────────────┘◀── file cache (lib/cache.ts) ◀┘
+ranking, filters, matching run client-side (lib/match.ts, lib/scoring.ts)
+```
+
+- Each adapter exports a pure `parseX()` function (unit tested against fixtures) and a `search()` that
+  fetches with a 10 s timeout. A failing store never breaks the search — it just shows as ✗.
+- The cache sits behind a small `Cache` interface so it can be swapped for Redis / Supabase when deployed.
+
+### Adding a store
+
+1. Add the store (and its delivery policy) to `lib/stores.ts`.
+2. Write `lib/sources/<store>.ts` exporting `parse<Store>()` and a `SourceAdapter`.
+3. Register it in `lib/sources/index.ts`, save a fixture under `tests/fixtures/` and add a parser test.
+
+## Roadmap
+
+- **Phase 2 — basket optimiser:** enter a list (`Campari + Koskenkorva 1L + Lillet Blanc`) and get the cheapest
+  store or store combination, counting delivery once per store and free-delivery thresholds.
+- More sources (Vynoteka, Barbora direct, Prike, Vyno klubas).
+- Deploy to Vercel with a shared cache.
+- Price history and "alert me when it drops".
+
+## Tech
+
+Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · TypeScript · Cheerio · Vitest

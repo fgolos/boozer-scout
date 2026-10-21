@@ -1,0 +1,152 @@
+import type { Channel, ShippingPolicy, StoreInfo } from './types'
+
+const enc = encodeURIComponent
+
+// Shipping figures are hand-maintained (researched 2026-10). They rarely change but
+// should be re-verified against `source` now and then. Fees are for home delivery in Vilnius.
+export const STORES: Record<string, StoreInfo> = {
+  drinkas: {
+    id: 'drinkas',
+    name: 'Drinkas',
+    homepage: 'https://drinkas.lt',
+    searchUrl: (q) => `https://drinkas.lt/index.php?route=product/search&search=${enc(q)}`,
+    channels: ['online', 'offline'],
+    shipping: {
+      deliveryFee: 4.99,
+      freeOver: 300,
+      minOrder: null,
+      pickup: true,
+      notes: 'Courier LT-wide. Free pickup in Kaunas (Žemaičių pl. 23).',
+      source: 'https://drinkas.lt/lt/pristatymo-informacija',
+    },
+  },
+  gerimas: {
+    id: 'gerimas',
+    name: 'Gėrimas.lt',
+    homepage: 'https://gerimas.lt',
+    searchUrl: (q) => `https://gerimas.lt/search?q=${enc(q)}`,
+    channels: ['online'],
+    shipping: {
+      deliveryFee: 4.99,
+      freeOver: 80,
+      minOrder: null,
+      pickup: false,
+      notes: 'Venipak courier to the door.',
+      source: 'https://gerimas.lt/pages/standartinis-pristatymas',
+    },
+  },
+  anereta: {
+    id: 'anereta',
+    name: 'Anereta',
+    homepage: 'https://www.anereta.lt',
+    searchUrl: (q) => `https://www.anereta.lt/?s=${enc(q)}&post_type=product`,
+    channels: ['online'],
+    shipping: {
+      deliveryFee: 6,
+      freeOver: 60,
+      minOrder: null,
+      pickup: false,
+      notes: 'Courier or parcel locker, same fee.',
+      source: 'https://www.anereta.lt/taisykles/',
+    },
+  },
+  bottlery: {
+    id: 'bottlery',
+    name: 'Bottlery',
+    homepage: 'https://bottlery.eu',
+    searchUrl: (q) => `https://bottlery.eu/?s=${enc(q)}&post_type=product`,
+    channels: ['online'],
+    shipping: {
+      deliveryFee: 5,
+      freeOver: 60,
+      minOrder: null,
+      pickup: false,
+      notes: 'LT-wide, 2–4 business days.',
+      source: 'https://bottlery.eu/prekiu-pristatymas/',
+    },
+  },
+  balticxl: {
+    id: 'balticxl',
+    name: 'Baltic XL',
+    homepage: 'https://www.balticxl.lt',
+    searchUrl: (q) => `https://www.balticxl.lt/paieska?q=${enc(q)}`,
+    channels: ['online', 'offline'],
+    shipping: {
+      deliveryFee: null,
+      freeOver: 100,
+      minOrder: 50,
+      pickup: true,
+      notes: 'Fee under €100 shown only at checkout. Free pickup at Cash&Carry, Pelesos g. 1, Vilnius.',
+      source: 'https://www.balticxl.lt/pirkimo-salygos',
+    },
+  },
+  rimi: {
+    id: 'rimi',
+    name: 'Rimi',
+    homepage: 'https://www.rimi.lt/e-parduotuve',
+    searchUrl: (q) => `https://www.rimi.lt/e-parduotuve/lt/paieska?query=${enc(q)}`,
+    channels: ['online', 'offline'],
+    shipping: {
+      deliveryFee: 3.99,
+      freeOver: 64.99,
+      minOrder: 29.99,
+      pickup: true,
+      notes: 'Fee varies by slot (≈€3.99 assumed). Pickup free from €19.99.',
+      source: 'https://www.rimi.lt/e-parduotuve/lt/pristatymo-budai',
+    },
+  },
+  maxima: {
+    id: 'maxima',
+    name: 'Maxima / Barbora',
+    homepage: 'https://barbora.lt',
+    searchUrl: (q) => `https://barbora.lt/paieska?q=${enc(q)}`,
+    channels: ['online', 'offline'],
+    shipping: {
+      deliveryFee: 2.49,
+      freeOver: 69.99,
+      minOrder: null,
+      smallBasket: { under: 39.99, fee: 4 },
+      pickup: false,
+      notes: 'Vilnius €2.49 (€3.49 peak) + €4 small-basket fee under €39.99, plus packaging.',
+      source: 'https://barbora.lt/info/prekiu-pristatymas',
+    },
+  },
+  iki: {
+    id: 'iki',
+    name: 'Iki',
+    homepage: 'https://www.lastmile.lt',
+    searchUrl: (q) => `https://www.lastmile.lt/lt/search?q=${enc(q)}`,
+    channels: ['online', 'offline'],
+    shipping: {
+      deliveryFee: 2.79,
+      freeOver: 64.99,
+      minOrder: 29.99,
+      pickup: false,
+      notes: 'Delivered by LastMile, €2.79–3.99 depending on slot.',
+      source: 'https://intercom.help/lastmile/lt/articles/6398007-kiek-kainuoja-prekiu-pristatymas',
+    },
+  },
+}
+
+const UNKNOWN_SHIPPING: ShippingPolicy = { deliveryFee: null, freeOver: null, minOrder: null, pickup: false }
+
+export function storeIdFromName(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+export function getStore(id: string, fallbackName?: string, channel: Channel = 'offline'): StoreInfo {
+  return (
+    STORES[id] ?? {
+      id,
+      name: fallbackName ?? id,
+      homepage: '',
+      channels: [channel],
+      shipping: UNKNOWN_SHIPPING,
+    }
+  )
+}

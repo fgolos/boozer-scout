@@ -1,0 +1,78 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { parseBalticXl } from '@/lib/sources/balticxl'
+import { parseDrinkas } from '@/lib/sources/drinkas'
+import { parseGerimas } from '@/lib/sources/gerimas'
+import { parsePricelio } from '@/lib/sources/pricelio'
+import { parseRimi } from '@/lib/sources/rimi'
+import { absoluteUrl } from '@/lib/sources/http'
+import { parseWoo } from '@/lib/sources/woocommerce'
+
+const fixture = (name: string) => readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
+const json = (name: string) => JSON.parse(fixture(name))
+
+describe('source parsers (saved fixtures)', () => {
+  it('woocommerce (anereta)', () => {
+    const offers = parseWoo(json('anereta.json'), 'anereta')
+    const bitter = offers.find((o) => o.title === 'Likeris Campari Bitter 1L')
+    expect(bitter).toMatchObject({ price: 29.9, volumeL: 1, inStock: true, channel: 'online', storeName: 'Anereta' })
+    expect(bitter?.url).toContain('anereta.lt/produktas/')
+  })
+
+  it('woocommerce (bottlery)', () => {
+    expect(parseWoo(json('bottlery.json'), 'bottlery')[0]).toMatchObject({ title: 'CAMPARI', price: 29.99, volumeL: 1 })
+  })
+
+  it('shopify suggest (gerimas)', () => {
+    const offers = parseGerimas(json('gerimas-suggest.json'))
+    expect(offers[0]).toMatchObject({ title: 'CAMPARI Bitter 1L (25%)', price: 24.99, volumeL: 1, abv: 25 })
+    expect(offers[0].url).toBe('https://gerimas.lt/products/campari-bitter-1l-26')
+  })
+
+  it('rimi html', () => {
+    const offers = parseRimi(fixture('rimi.html'))
+    expect(offers.map((o) => [o.price, o.volumeL])).toEqual([
+      [30.69, 1],
+      [25.79, 0.7],
+    ])
+    expect(offers[0].url).toMatch(/^https:\/\/www\.rimi\.lt\/e-parduotuve\/lt\/produktai\/.+\/p\/102195$/)
+    expect(offers[0].imageUrl).toContain('cloudinary')
+  })
+
+  it('drinkas html', () => {
+    const offers = parseDrinkas(fixture('drinkas.html'))
+    expect(offers.length).toBeGreaterThan(3)
+    expect(offers.find((o) => o.title === 'Campari Bitter 25% Vol. 1l')).toMatchObject({
+      price: 23.99,
+      volumeL: 1,
+      inStock: true,
+      url: 'https://drinkas.lt/lt/campari-bitter-25-vol-1l',
+    })
+  })
+
+  it('baltic xl html', () => {
+    const offers = parseBalticXl(fixture('balticxl.html'))
+    expect(offers.find((o) => o.title === 'Aperityvas-Campari Bitter 25% 1L')).toMatchObject({
+      price: 30.49,
+      volumeL: 1,
+      inStock: true,
+      url: 'https://www.balticxl.lt/aperityvas-campari-bitter-25-1l',
+    })
+  })
+
+  it('pricelio json skips chains with dedicated adapters and maps the rest', () => {
+    const offers = parsePricelio(json('pricelio.json'), 'campari')
+    expect(offers.map((o) => o.storeId)).toEqual(['iki', 'maxima'])
+    expect(offers[1]).toMatchObject({ price: 19.99, regularPrice: 24.95, volumeL: 0.7, storeName: 'Maxima / Barbora' })
+    expect(offers[1].url).toBe('https://barbora.lt/paieska?q=campari')
+  })
+})
+
+describe('absoluteUrl', () => {
+  it('keeps product ids but strips search/tracking params', () => {
+    expect(absoluteUrl('https://drinkas.lt/index.php?route=product/product&product_id=22412&search=lillet', 'https://drinkas.lt')).toBe(
+      'https://drinkas.lt/index.php?route=product%2Fproduct&product_id=22412',
+    )
+    expect(absoluteUrl('/products/campari?_pos=1&_sid=abc&_ss=r', 'https://gerimas.lt')).toBe('https://gerimas.lt/products/campari')
+  })
+})

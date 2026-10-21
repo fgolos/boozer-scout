@@ -65,6 +65,15 @@ npm run dev        # http://localhost:3000
 | `CACHE_TTL_HOURS` | `12` | How long search results are cached per source |
 | `CACHE_DIR` | `.cache/search` (OS temp dir on Vercel) | Where the file cache lives |
 
+## Deployment
+
+Deployed on Vercel (Hobby, region `arn1` – Stockholm): **https://boozer-scout.vercel.app**. Every push to `main`
+deploys automatically; manual deploy: `npx vercel deploy --prod`.
+
+Known limitation: **Pricelio** (Maxima/Iki/…) and **Bottlery** sit behind Cloudflare, which blocks requests from
+cloud servers (HTTP 403). They work when running locally (`npm run dev`) but show ✗ on the hosted site. The cache
+on Vercel is per-instance and best-effort.
+
 ## How it works
 
 ```

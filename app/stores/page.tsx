@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import PageHeader from '@/components/PageHeader'
+import { pickupPlace } from '@/components/OfferCard'
 import { ESTIMATED_DELIVERY_FEE, formatEur } from '@/lib/scoring'
 import { SOURCES } from '@/lib/sources'
 import { STORES } from '@/lib/stores'
@@ -37,6 +38,24 @@ export default function StoresPage() {
                       </dd>
                     </>
                   )}
+                  <dt className="text-gray-500">Pickup</dt>
+                  <dd>
+                    {s.shipping.pickup ? (
+                      <>
+                        <span className="font-mono">
+                          {s.shipping.pickup.fee === 0 ? 'free' : formatEur(s.shipping.pickup.fee)}
+                          {s.shipping.pickup.minOrder != null && ` from ${formatEur(s.shipping.pickup.minOrder)}`}
+                        </span>
+                        <ul className="text-xs text-gray-600">
+                          {s.shipping.pickup.locations.map((l) => (
+                            <li key={l.city}>📍 {pickupPlace(l)}</li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </dd>
                 </dl>
                 {s.shipping.notes && <p className="mt-2 text-xs text-gray-400">{s.shipping.notes}</p>}
                 {s.shipping.source && (

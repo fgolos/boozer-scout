@@ -17,12 +17,27 @@ export type Offer = {
   updatedAt: string | null
 }
 
+export type PickupLocation = {
+  city: string
+  /** Street address when there is a single pickup point in the city. */
+  address?: string
+  /** Number of pickup points when there are many (e.g. a chain's stores). */
+  count?: number
+}
+
+export type PickupPolicy = {
+  fee: number
+  minOrder: number | null
+  locations: PickupLocation[]
+  listUrl?: string
+}
+
 export type ShippingPolicy = {
   deliveryFee: number | null
   freeOver: number | null
   minOrder: number | null
   smallBasket?: { under: number; fee: number }
-  pickup: boolean
+  pickup?: PickupPolicy
   notes?: string
   source?: string
 }

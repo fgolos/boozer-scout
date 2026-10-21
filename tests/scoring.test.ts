@@ -90,9 +90,46 @@ describe('rankOffers', () => {
   })
 
   it('estimates unknown delivery fees instead of treating them as free', () => {
-    const r = rankOffers([offer({ storeId: 'balticxl', price: 20 })], q, DEFAULT_RANK_OPTIONS)
+    const r = rankOffers([offer({ storeId: 'balticxl', price: 20 })], q, { ...DEFAULT_RANK_OPTIONS, city: null })
     expect(r.exact[0].shippingEstimated).toBe(true)
     expect(r.exact[0].effectiveTotal).toBeCloseTo(24.99)
+  })
+
+  describe('pickup', () => {
+    const drinkas = offer({ storeId: 'drinkas', price: 23.99 })
+    const baltic = offer({ storeId: 'balticxl', price: 21.99 })
+    const rimi = offer({ storeId: 'rimi', price: 25 })
+
+    it('uses free pickup in my city instead of courier delivery', () => {
+      const r = rankOffers([drinkas, baltic, rimi], q, DEFAULT_RANK_OPTIONS)
+      const b = r.exact.find((o) => o.storeId === 'balticxl')!
+      expect(b.fulfilment).toBe('pickup')
+      expect(b.effectiveTotal).toBe(21.99)
+      expect(b.pickupHere?.address).toMatch(/Pelesos/)
+      expect(b.belowMinOrder).toBe(50)
+      expect(b.toFreeShipping).toBeNull()
+      const rm = r.exact.find((o) => o.storeId === 'rimi')!
+      expect(rm.fulfilment).toBe('pickup')
+      expect(rm.belowMinOrder).toBeNull() // pickup minimum is 19.99, not the 29.99 delivery minimum
+      expect(r.bestValue?.storeId).toBe('balticxl')
+    })
+
+    it('does not count pickup in another city, but reports where it is', () => {
+      const d = rankOffers([drinkas], q, DEFAULT_RANK_OPTIONS).exact[0]
+      expect(d.fulfilment).toBe('delivery')
+      expect(d.shipping).toBe(4.99)
+      expect(d.pickupElsewhere).toEqual(['Kaunas'])
+      const inKaunas = rankOffers([drinkas], q, { ...DEFAULT_RANK_OPTIONS, city: 'kaunas' }).exact[0]
+      expect(inKaunas.fulfilment).toBe('pickup')
+      expect(inKaunas.effectiveTotal).toBe(23.99)
+    })
+
+    it('can be switched off', () => {
+      const b = rankOffers([baltic], q, { ...DEFAULT_RANK_OPTIONS, allowPickup: false }).exact[0]
+      expect(b.fulfilment).toBe('delivery')
+      expect(b.pickupHere?.city).toBe('Vilnius')
+      expect(b.effectiveTotal).toBeCloseTo(26.98)
+    })
   })
 
   it('gives every offer a unique key', () => {

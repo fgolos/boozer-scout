@@ -1,5 +1,7 @@
 import { formatVolume } from '@/lib/normalize'
 import { formatEur, heatColor, priceHeat, type RankedOffer, type RankOptions } from '@/lib/scoring'
+import { getStore } from '@/lib/stores'
+import type { PickupLocation } from '@/lib/types'
 
 type Props = {
   offer: RankedOffer
@@ -21,11 +23,45 @@ export function Badge({ children, tone = 'gray' }: { children: React.ReactNode; 
   return <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ${tones[tone]}`}>{children}</span>
 }
 
+export function pickupPlace(l: PickupLocation): string {
+  if (l.address) return `${l.city}, ${l.address}`
+  if (l.count && l.count > 1) return `${l.count} points in ${l.city}`
+  return l.city
+}
+
+const feeText = (fee: number) => (fee === 0 ? 'free' : formatEur(fee))
+
 export function shippingLabel(o: RankedOffer): string {
-  if (o.channel === 'offline') return 'in store'
+  if (o.fulfilment === 'store') return 'in store'
+  if (o.fulfilment === 'pickup') {
+    const fee = getStore(o.storeId).shipping.pickup?.fee ?? 0
+    return `${feeText(fee)} pickup · ${o.pickupHere ? pickupPlace(o.pickupHere) : ''}`
+  }
   if (o.shipping === 0) return 'free delivery'
   if (o.shippingEstimated) return `+ ~${formatEur(o.shipping)} delivery (est.)`
   return `+ ${formatEur(o.shipping)} delivery`
+}
+
+const fulfilmentIcon = (o: RankedOffer) => (o.fulfilment === 'store' ? '🏪' : o.fulfilment === 'pickup' ? '🏬' : '🚚')
+
+export function FulfilmentBadges({ offer: o }: { offer: RankedOffer }) {
+  const pickupFee = getStore(o.storeId).shipping.pickup?.fee ?? 0
+  return (
+    <>
+      <Badge tone={o.fulfilment === 'pickup' ? 'green' : o.fulfilment === 'store' ? 'indigo' : 'gray'}>
+        {fulfilmentIcon(o)} {shippingLabel(o)}
+      </Badge>
+      {o.fulfilment === 'pickup' && o.deliveryCost > 0 && (
+        <Badge>or 🚚 +{formatEur(o.deliveryCost)} delivery</Badge>
+      )}
+      {o.fulfilment === 'delivery' && o.pickupHere && (
+        <Badge tone="green">🏬 {feeText(pickupFee)} pickup · {pickupPlace(o.pickupHere)}</Badge>
+      )}
+      {o.pickupElsewhere.length > 0 && (
+        <Badge>🏬 {feeText(pickupFee)} pickup only in {o.pickupElsewhere.join(', ')}</Badge>
+      )}
+    </>
+  )
 }
 
 export default function OfferCard({ offer: o, rank, options, range, barMax, muted }: Props) {
@@ -83,9 +119,7 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, mute
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
           <Badge>{formatVolume(o.volumeL, o.packCount)}</Badge>
           {o.abv != null && <Badge>{o.abv}%</Badge>}
-          <Badge tone={o.channel === 'offline' ? 'indigo' : 'gray'}>
-            {o.channel === 'offline' ? '🏪' : '🚚'} {shippingLabel(o)}
-          </Badge>
+          <FulfilmentBadges offer={o} />
           {o.discountPct != null && <Badge tone="red">−{o.discountPct}%</Badge>}
           {o.toFreeShipping != null && o.shipping != null && o.shipping > 0 && (
             <Badge tone="amber">free delivery if +{formatEur(o.toFreeShipping)}</Badge>

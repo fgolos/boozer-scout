@@ -14,6 +14,7 @@ import { recordBest, recordSearch, removeEntry, togglePin } from '@/lib/history'
 import { parseQuery } from '@/lib/match'
 import { DEFAULT_RANK_OPTIONS, rankOffers, type RankOptions } from '@/lib/scoring'
 import { useHistory } from '@/lib/useHistory'
+import { usePrefs } from '@/lib/usePrefs'
 import { useSearchStream } from '@/lib/useSearchStream'
 
 const EXAMPLES = ['Campari', 'Aperol', 'Koskenkorva 1L', 'Lillet Blanc', 'Fever-Tree tonic', 'Hendrick’s']
@@ -27,7 +28,16 @@ export default function SearchApp() {
 
   const [history, updateHistory] = useHistory()
   const [nonce, setNonce] = useState(0)
-  const [options, setOptions] = useState<RankOptions>(DEFAULT_RANK_OPTIONS)
+  const [viewOptions, setViewOptions] = useState<RankOptions>(DEFAULT_RANK_OPTIONS)
+  const [prefs, updatePrefs] = usePrefs()
+  const options = useMemo<RankOptions>(() => ({ ...viewOptions, ...prefs }), [viewOptions, prefs])
+  const setOptions = (next: RankOptions | ((o: RankOptions) => RankOptions)) => {
+    const value = typeof next === 'function' ? next(options) : next
+    setViewOptions(value)
+    if (value.city !== prefs.city || value.allowPickup !== prefs.allowPickup) {
+      updatePrefs({ city: value.city, allowPickup: value.allowPickup })
+    }
+  }
   const [showAll, setShowAll] = useState(false)
   const state = useSearchStream(query, nonce)
 

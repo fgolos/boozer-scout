@@ -16,6 +16,9 @@ source in parallel, streams results back as they arrive and tells you where it's
 - **Smart matching** — exact matches first; variants (Spritz, minis, 0%, RTD…), other sizes and partial
   matches are tucked into a "related" section. Add a size to the query (`campari 1l`) to pin it.
 - **Filters** — online vs. in-store, size chips, include/exclude delivery.
+- **Pickup aware** — set your city (📍, default Vilnius, remembered). Where a shop has a click & collect point in
+  your city (e.g. Baltic XL Vilnius, Rimi stores) the free pickup is used for ranking; pickup elsewhere is shown
+  ("free pickup only in Kaunas") but not counted. Untick "Pickup OK" to rank by courier delivery only.
 - **Search history** — recent and ⭐ pinned searches with the last best price; suggestions while typing.
 - **Caching** — results are cached per source for 12 h (prices don't change often); "Refresh prices" bypasses it.
 

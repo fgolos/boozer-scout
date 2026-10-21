@@ -1,7 +1,7 @@
 import type { MatchResult, ParsedQuery } from './match'
 import { matchOffer } from './match'
 import { getStore } from './stores'
-import type { Channel, Offer } from './types'
+import type { Channel, Offer, PickupLocation } from './types'
 
 export type SortMode = 'perL' | 'total'
 
@@ -13,23 +13,40 @@ export type RankOptions = {
   channel: Channel | 'all'
   sizeL: number | null
   sort: SortMode
+  /** Where the user lives; enables free click & collect where the store has a pickup point there. */
+  city: string | null
+  allowPickup: boolean
 }
+
+export const DEFAULT_CITY = 'Vilnius'
 
 export const DEFAULT_RANK_OPTIONS: RankOptions = {
   includeShipping: true,
   channel: 'all',
   sizeL: null,
   sort: 'perL',
+  city: DEFAULT_CITY,
+  allowPickup: true,
 }
+
+export type Fulfilment = 'delivery' | 'pickup' | 'store'
 
 export type RankedOffer = Offer & {
   key: string
   match: MatchResult
   totalL: number | null
   shelfPerL: number | null
+  /** How the price is obtained in the ranking: courier, click & collect in the user's city, or a shelf price. */
+  fulfilment: Fulfilment
   shipping: number
   /** True when the store's delivery fee is unknown and `shipping` is a typical-fee estimate. */
   shippingEstimated: boolean
+  /** Courier cost, kept even when pickup wins so the card can show the alternative. */
+  deliveryCost: number
+  /** Pickup point in the user's city, if the store has one. */
+  pickupHere: PickupLocation | null
+  /** Cities with pickup when none is in the user's city (e.g. "Kaunas"). */
+  pickupElsewhere: string[]
   effectiveTotal: number
   effectivePerL: number | null
   discountPct: number | null
@@ -55,13 +72,30 @@ export function shippingFor(offer: Offer): number | null {
   return round2(deliveryFee + small)
 }
 
-export function enrichOffer(offer: Offer, match: MatchResult): RankedOffer {
+const cityKey = (s: string) =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+
+export function pickupIn(storeId: string, city: string | null): PickupLocation | null {
+  const pickup = getStore(storeId).shipping.pickup
+  if (!pickup || !city) return null
+  return pickup.locations.find((l) => cityKey(l.city) === cityKey(city)) ?? null
+}
+
+export function enrichOffer(offer: Offer, match: MatchResult, opts: RankOptions = DEFAULT_RANK_OPTIONS): RankedOffer {
   const totalL = offer.volumeL != null ? offer.volumeL * offer.packCount : null
-  const knownShipping = shippingFor(offer)
-  const shippingEstimated = knownShipping == null
-  // Unknown fees get a typical LT delivery price so they don't win by pretending to be free.
-  const shipping = knownShipping ?? ESTIMATED_DELIVERY_FEE
   const policy = getStore(offer.storeId).shipping
+  const online = offer.channel === 'online'
+  const knownShipping = shippingFor(offer)
+  // Unknown fees get a typical LT delivery price so they don't win by pretending to be free.
+  const deliveryCost = knownShipping ?? ESTIMATED_DELIVERY_FEE
+  const pickupHere = online ? pickupIn(offer.storeId, opts.city) : null
+  const pickupElsewhere =
+    online && !pickupHere && policy.pickup ? policy.pickup.locations.map((l) => l.city) : []
+  const usePickup = pickupHere != null && opts.allowPickup && policy.pickup!.fee <= deliveryCost
+
+  const fulfilment: Fulfilment = !online ? 'store' : usePickup ? 'pickup' : 'delivery'
+  const shipping = fulfilment === 'pickup' ? policy.pickup!.fee : deliveryCost
+  const minOrder = fulfilment === 'pickup' ? policy.pickup!.minOrder : policy.minOrder
   const effectiveTotal = offer.price + shipping
   const discountPct =
     offer.regularPrice != null && offer.regularPrice > offer.price
@@ -73,22 +107,22 @@ export function enrichOffer(offer: Offer, match: MatchResult): RankedOffer {
     match,
     totalL,
     shelfPerL: totalL ? offer.price / totalL : null,
+    fulfilment,
     shipping,
-    shippingEstimated,
+    shippingEstimated: fulfilment === 'delivery' && knownShipping == null,
+    deliveryCost,
+    pickupHere,
+    pickupElsewhere,
     effectiveTotal,
     effectivePerL: totalL ? effectiveTotal / totalL : null,
     discountPct,
     toFreeShipping:
-      offer.channel === 'online' && policy.freeOver != null && offer.price < policy.freeOver
+      fulfilment === 'delivery' && policy.freeOver != null && offer.price < policy.freeOver
         ? round2(policy.freeOver - offer.price)
         : null,
-    belowMinOrder:
-      offer.channel === 'online' && policy.minOrder != null && offer.price < policy.minOrder
-        ? policy.minOrder
-        : null,
+    belowMinOrder: online && minOrder != null && offer.price < minOrder ? minOrder : null,
   }
 }
-
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 export function sortValue(o: RankedOffer, opts: RankOptions): number | null {
@@ -122,7 +156,7 @@ export function rankOffers(offers: Offer[], query: ParsedQuery, opts: RankOption
   for (const offer of dedupeOffers(offers)) {
     const match = matchOffer(query, offer.title, offer.volumeL, offer.packCount)
     if (!match) continue
-    const ranked = enrichOffer(offer, match)
+    const ranked = enrichOffer(offer, match, opts)
     // Aggregator rows can share a search-page URL, so make keys unique.
     const n = keyCounts.get(ranked.key) ?? 0
     keyCounts.set(ranked.key, n + 1)

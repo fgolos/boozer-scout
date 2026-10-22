@@ -14,7 +14,8 @@ source in parallel, streams results back as they arrive and tells you where it's
   online alternatives visible; optionally compare €/L or €/bottle with delivery included, and see
   free-delivery order thresholds (not the amount left to add), minimum orders and small-basket fees.
 - **Best picks** — a "Best value" hero card plus "Cheapest bottle" (full-size) at a glance; €/L heat bars on
-  every offer.
+  every offer. Cards pair the prominent €/L comparison with a clearly readable bottle or pack price and
+  its volume; chips focus on fulfilment, discounts and order conditions rather than repeating product details.
 - **Name matching** — every normalized name token must occur as a whole token in the offer title,
   in any order, ignoring case and accents. No partial-name fallback or automatic variant-keyword list.
   Translations are not inferred: `Koskenkorva Vodka` excludes `Degtinė KOSKENKORVA`; use `Koskenkorva`

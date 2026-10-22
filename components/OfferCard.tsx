@@ -153,14 +153,16 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, onDi
         </div>
 
         {/* Hero row: €/L is the primary number (what you compare bottles by); €/bottle is secondary context. */}
-        <div className="mt-1.5 flex items-end gap-3 flex-wrap">
+        <div className="mt-1.5 flex items-baseline gap-x-6 gap-y-1 flex-wrap">
           <div className="flex items-baseline gap-0.5" style={{ color }}>
             <span className="text-2xl font-extrabold font-mono leading-none">{perL != null ? formatEur(perL) : '€?'}</span>
             <span className="text-xs font-bold">/L</span>
           </div>
-          <div className="text-sm text-gray-500 font-mono leading-tight">
-            {formatEur(bottleTotal)}
-            <span className="font-sans text-gray-400"> / {formatVolume(o.volumeL, o.packCount)}</span>
+          <div className="text-sm font-mono leading-tight">
+            <span className="whitespace-nowrap">
+              <span className="text-lg font-semibold text-gray-900">{formatEur(bottleTotal)}</span>
+              <span className="font-sans text-gray-600"> / {formatVolume(o.volumeL, o.packCount)}</span>
+            </span>
             {o.regularPrice != null && <span className="ml-1.5 line-through text-gray-400">{formatEur(o.regularPrice)}</span>}
           </div>
         </div>
@@ -170,15 +172,12 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, onDi
         </div>
 
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
-          <Badge>{formatVolume(o.volumeL, o.packCount)}</Badge>
-          {o.abv != null && <Badge>{o.abv}%</Badge>}
           <FulfilmentBadges offer={o} />
           {o.discountPct != null && <Badge tone="red">−{o.discountPct}%</Badge>}
           {o.freeShippingFrom != null && o.shipping > 0 && (
             <Badge tone="amber">free delivery from {formatEur(o.freeShippingFrom)}</Badge>
           )}
           {o.belowMinOrder != null && <Badge tone="amber">min. order {formatEur(o.belowMinOrder)}</Badge>}
-          {o.sourceId !== o.storeId && <Badge>via {o.sourceId}</Badge>}
         </div>
       </div>
     </article>

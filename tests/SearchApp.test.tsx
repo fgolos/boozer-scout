@@ -240,6 +240,18 @@ describe('Hidden results', () => {
 })
 
 describe('Offer fulfilment badges', () => {
+  it('keeps volume beside the price without volume, strength, or source chips', () => {
+    stream([{ ...bottle, sourceId: 'pricelio' }])
+    const { container } = renderSearch()
+    const card = container.querySelector('article')!
+
+    expect(within(card).getByText('/ 1 L')).toBeTruthy()
+    expect(within(card).queryByText('1 L')).toBeNull()
+    expect(within(card).queryByText('25%')).toBeNull()
+    expect(within(card).queryByText('via pricelio')).toBeNull()
+    expect(within(card).getByText(/\+ €4\.99 delivery$/)).toBeTruthy()
+  })
+
   it('keeps pickup and free-delivery badges concise and clear', () => {
     stream([
       { ...bottle, storeId: 'rimi', storeName: 'Rimi', sourceId: 'pricelio' },

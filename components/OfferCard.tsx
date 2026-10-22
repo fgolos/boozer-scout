@@ -9,7 +9,6 @@ type Props = {
   options: RankOptions
   range: { min: number; max: number } | null
   barMax: number | null
-  muted?: boolean
   onDismiss?: (offer: RankedOffer) => void
   onHideWord?: (word: string) => void
 }
@@ -96,12 +95,12 @@ export function FulfilmentBadges({ offer: o }: { offer: RankedOffer }) {
   )
 }
 
-export default function OfferCard({ offer: o, rank, options, range, barMax, muted, onDismiss, onHideWord }: Props) {
+export default function OfferCard({ offer: o, rank, options, range, barMax, onDismiss, onHideWord }: Props) {
   // The headline €/L and the "/bottle" total both follow the shelf-vs-incl.-delivery lens (FilterBar's
   // "Shelf price" / "+ Delivery" toggle), so the two numbers shown always describe the same scenario.
   const perL = options.includeShipping ? o.effectivePerL : o.shelfPerL
   const bottleTotal = options.includeShipping ? o.effectiveTotal : o.price
-  const color = muted ? '#9ca3af' : heatColor(priceHeat(perL, range))
+  const color = heatColor(priceHeat(perL, range))
   const width = perL != null && barMax ? Math.max(6, (perL / barMax) * 100) : 0
   const homepage = getStore(o.storeId).homepage
 
@@ -180,7 +179,6 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, mute
             <Badge tone="amber">free delivery if +{formatEur(o.toFreeShipping)}</Badge>
           )}
           {o.belowMinOrder != null && <Badge tone="amber">min. order {formatEur(o.belowMinOrder)}</Badge>}
-          {o.match.reason && <Badge>{o.match.reason}</Badge>}
           {o.sourceId !== o.storeId && <Badge>via {o.sourceId}</Badge>}
         </div>
       </div>

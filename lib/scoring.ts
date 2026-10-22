@@ -53,7 +53,6 @@ export type RankedOffer = Offer & {
 
 export type RankedResults = {
   exact: RankedOffer[]
-  related: RankedOffer[]
   bestValue: RankedOffer | null
   lowestTotal: RankedOffer | null
   sizes: number[]
@@ -150,8 +149,8 @@ export function dedupeOffers(offers: Offer[]): Offer[] {
 export function rankOffers(offers: Offer[], query: ParsedQuery, opts: RankOptions): RankedResults {
   const enriched: RankedOffer[] = []
   const keyCounts = new Map<string, number>()
-  for (const offer of dedupeOffers(offers)) {
-    const match = matchOffer(query, offer.title, offer.volumeL, offer.packCount)
+  for (const offer of dedupeOffers(offers.filter((o) => matchOffer(query, o.title) != null))) {
+    const match = matchOffer(query, offer.title)
     if (!match) continue
     const ranked = enrichOffer(offer, match, opts)
     // Aggregator rows can share a search-page URL, so make keys unique.
@@ -161,26 +160,13 @@ export function rankOffers(offers: Offer[], query: ParsedQuery, opts: RankOption
     enriched.push(ranked)
   }
 
-  // Minis/samples (e.g. a 50 ml Campari) clutter the list and can even look like "the cheapest bottle"
-  // by raw price. Move them into "related" — but only when a full-size alternative actually exists for
-  // this query; if every result is small (e.g. a product that only ever comes in minis), show them as-is.
-  const hasFullSize = enriched.some((o) => o.match.kind === 'exact' && o.volumeL != null && o.volumeL >= FULL_SIZE_L)
-  if (hasFullSize) {
-    for (const o of enriched) {
-      if (o.match.kind === 'exact' && o.volumeL != null && o.volumeL < FULL_SIZE_L) {
-        o.match = { ...o.match, kind: 'related', reason: 'small bottle' }
-      }
-    }
-  }
-
   const filtered = enriched.filter((o) => {
     if (opts.sizeFilter.length === 0) return true
     const v = o.volumeL
     return v != null && opts.sizeFilter.some((s) => Math.abs(v - s) < 0.001)
   })
   const cmp = (a: RankedOffer, b: RankedOffer) => compareOffers(a, b, opts)
-  const exact = filtered.filter((o) => o.match.kind === 'exact').sort(cmp)
-  const related = filtered.filter((o) => o.match.kind === 'related').sort(cmp)
+  const exact = filtered.sort(cmp)
 
   const buyable = exact.filter((o) => o.inStock)
   const perLValues = buyable.map((o) => sortPerL(o, opts)).filter((v): v is number => v != null)
@@ -191,13 +177,12 @@ export function rankOffers(offers: Offer[], query: ParsedQuery, opts: RankOption
 
   const sizes = [
     ...new Set(
-      enriched.filter((o) => o.match.kind === 'exact' && o.volumeL != null).map((o) => o.volumeL as number),
+      enriched.map((o) => o.volumeL).filter((volume): volume is number => volume != null),
     ),
   ].sort((a, b) => a - b)
 
   return {
     exact,
-    related,
     bestValue: bestByPerL(buyable, opts),
     lowestTotal,
     sizes,

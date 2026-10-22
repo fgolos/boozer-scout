@@ -51,27 +51,40 @@ describe('rankOffers', () => {
 
   it('ranks by shelf price per litre by default (delivery excluded)', () => {
     const r = rankOffers(offers, q, DEFAULT_RANK_OPTIONS)
-    expect(r.exact.map((o) => o.storeId)).toEqual(['drinkas', 'gerimas', 'maxima', 'rimi'])
+    expect(r.exact.map((o) => o.storeId)).toEqual(['drinkas', 'gerimas', 'maxima', 'anereta', 'rimi'])
     expect(r.bestValue?.storeId).toBe('drinkas')
     expect(r.lowestTotal?.storeId).toBe('maxima')
-    expect(r.related.map((o) => o.title)).toEqual(['Likeris Campari Bitter Mini'])
     expect(r.sizes).toEqual([0.7, 1])
   })
 
-  it('moves minis to related once a full-size alternative exists, but keeps them exact otherwise', () => {
+  it('keeps minis alongside full-size bottles and exposes every size in filters', () => {
     const mini = offer({ storeId: 'drinkas', title: 'Campari Bitter 0.05l', price: 2.99, volumeL: 0.05 })
     const withFullSize = rankOffers([...offers, mini], q, DEFAULT_RANK_OPTIONS)
-    expect(withFullSize.exact.some((o) => o.volumeL === 0.05)).toBe(false)
-    expect(withFullSize.related.find((o) => o.volumeL === 0.05)?.match.reason).toBe('small bottle')
-    expect(withFullSize.sizes).not.toContain(0.05)
+    expect(withFullSize.exact.some((o) => o.volumeL === 0.05)).toBe(true)
+    expect(withFullSize.sizes).toContain(0.05)
 
     const onlyMini = rankOffers([mini], q, DEFAULT_RANK_OPTIONS)
     expect(onlyMini.exact.map((o) => o.volumeL)).toEqual([0.05])
   })
 
+  it('shows every matching size even when the query includes a size', () => {
+    const mini = offer({ title: 'Campari 0.05L', volumeL: 0.05, price: 3 })
+    const result = rankOffers([...offers, mini], parseQuery('Campari 1L'), DEFAULT_RANK_OPTIONS)
+    expect(result.exact.map((o) => o.volumeL)).toContain(0.05)
+    expect(result.exact.map((o) => o.volumeL)).toContain(0.7)
+    expect(result.sizes).toEqual([0.05, 0.7, 1])
+  })
+
+  it('checks all name tokens before deduplication so unrelated offers cannot mask valid ones', () => {
+    const result = rankOffers([
+      offer({ title: 'GRADUS VODKA' }),
+      offer({ title: 'KOSKENKORVA VODKA' }),
+    ], parseQuery('Koskenkorva Vodka'), DEFAULT_RANK_OPTIONS)
+    expect(result.exact.map((o) => o.title)).toEqual(['KOSKENKORVA VODKA'])
+  })
   it('can rank by effective price per litre including shipping', () => {
     const r = rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, includeShipping: true })
-    expect(r.exact.map((o) => o.storeId)).toEqual(['maxima', 'drinkas', 'gerimas', 'rimi'])
+    expect(r.exact.map((o) => o.storeId)).toEqual(['maxima', 'drinkas', 'gerimas', 'anereta', 'rimi'])
     expect(r.bestValue?.storeId).toBe('maxima')
   })
 

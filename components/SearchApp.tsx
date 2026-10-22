@@ -55,7 +55,7 @@ export default function SearchApp() {
       ),
     [state.offers, dismissedIds, keywords, query],
   )
-  // "Manage hidden" only ever lists (and un-hides) items/keywords from this exact search, since both
+  // Hidden results only lists (and restores) items/keywords from this exact search, since both
   // are scoped per-query — hiding a flavour while searching "Koskenkorva" shouldn't surface
   // in, say, a later "Strawberry" search.
   const dismissedHere = useMemo(
@@ -72,25 +72,24 @@ export default function SearchApp() {
     [visibleOffers, query, options],
   )
 
-  const keywordCounts = useMemo(() => {
+  const sortedKeywords = useMemo(() => {
+    if (keywordsHere.length === 0) return []
     const candidates = rankOffers(
       state.offers.filter((o) => !dismissedIds.has(dismissedId(query, o.storeId, o.title))),
       parseQuery(query || ' '),
       options,
     )
     const counts = new Map(keywordsHere.map((k) => [k.id, 0]))
-    let total = 0
-    for (const offer of [...candidates.exact, ...candidates.related]) {
-      let hidden = false
+    for (const offer of candidates.exact) {
       for (const keyword of keywordsHere) {
         if (matchesHiddenKeyword([keyword], query, offer.title)) {
           counts.set(keyword.id, (counts.get(keyword.id) ?? 0) + 1)
-          hidden = true
         }
       }
-      if (hidden) total++
     }
-    return { counts, total }
+    return keywordsHere
+      .map((keyword) => ({ ...keyword, count: counts.get(keyword.id) ?? 0 }))
+      .sort((a, b) => Number(a.count === 0) - Number(b.count === 0))
   }, [state.offers, dismissedIds, query, options, keywordsHere])
 
   const handleDismiss = (o: { storeId: string; storeName: string; title: string }) => {
@@ -132,7 +131,7 @@ export default function SearchApp() {
   }, [state.done, state.error, query, best, updateHistory])
 
   const perLOf = (o: (typeof ranked.exact)[number]) => (options.includeShipping ? o.effectivePerL : o.shelfPerL)
-  const barMax = Math.max(0, ...[...ranked.exact, ...ranked.related].map((o) => perLOf(o) ?? 0)) || null
+  const barMax = Math.max(0, ...ranked.exact.map((o) => perLOf(o) ?? 0)) || null
   const visible = showAll ? ranked.exact : ranked.exact.slice(0, PAGE)
   const oldest = state.sources.reduce<string | null>(
     (acc, s) => (s.cached && s.fetchedAt && (!acc || s.fetchedAt < acc) ? s.fetchedAt : acc),
@@ -214,91 +213,52 @@ export default function SearchApp() {
           {state.done && ranked.exact.length === 0 && (
             <EmptyState
               icon="🤷"
-              title="No exact matches"
+              title="No matching offers"
               description={
-                ranked.related.length > 0
-                  ? 'Check the automatically set-aside products in Other & hidden results below, or try a different search.'
-                  : dismissedHere.length > 0 || keywordsHere.length > 0
-                    ? 'You have hidden items or keywords for this search. Review them in Other & hidden results below.'
-                    : 'Try a shorter or differently spelled product name.'
+                dismissedHere.length > 0 || keywordsHere.length > 0
+                  ? 'You have hidden items or keywords for this search. Review them in Hidden results below.'
+                  : 'Try a shorter or differently spelled product name.'
               }
             />
           )}
 
-          {(ranked.related.length > 0 || dismissedHere.length > 0 || keywordsHere.length > 0) && (
-            <details className="group" open={ranked.exact.length === 0}>
-              <summary className="cursor-pointer list-none text-xs font-semibold uppercase tracking-wide text-gray-400 hover:text-gray-600">
-                <span className="inline-block transition group-open:rotate-90">▸</span> Other &amp; hidden results
-                <span className="ml-1 font-normal normal-case tracking-normal">
-                  ({ranked.related.length} automatic · {dismissedHere.length} hidden items · {keywordsHere.length} keyword rules hiding {keywordCounts.total} {keywordCounts.total === 1 ? 'item' : 'items'})
-                </span>
-              </summary>
-              <div className="mt-2 space-y-4">
-                {ranked.related.length > 0 && (
-                  <section aria-label="Automatically set aside" className="space-y-2">
-                    <h2 className="text-xs font-semibold text-gray-600">Automatically set aside</h2>
-                    <p className="text-xs text-gray-500">
-                      Possible variants, other sizes or partial matches. Each product shows the rule that set it aside.
-                      These are not hidden by you.
-                    </p>
-                    {ranked.related.map((o) => (
-                      <OfferCard
-                        key={o.key}
-                        offer={o}
-                        options={options}
-                        range={ranked.perLRange}
-                        barMax={barMax}
-                        muted
-                        onDismiss={handleDismiss}
-                        onHideWord={handleHideWord}
-                      />
-                    ))}
-                  </section>
-                )}
-                {(dismissedHere.length > 0 || keywordsHere.length > 0) && (
-                  <section aria-label="Hidden by you" className="space-y-2 text-xs text-gray-500">
-                    <h2 className="font-semibold text-gray-600">Hidden by you</h2>
-                    <p>
-                      Saved for this search only. A keyword rule can hide multiple products.
-                      Counts reflect current results and filters, excluding individually hidden items.
-                      An item matching multiple keywords counts once in the summary.
-                      Restoring removes your exclusion; automatic matching rules still apply.
-                    </p>
-                    <ul className="space-y-1">
-                      {keywordsHere.map((k) => (
-                        <li key={k.id} className="flex items-center justify-between gap-2">
-                          <span className="truncate">
-                            Keyword · &ldquo;{k.keyword}&rdquo; · {keywordCounts.counts.get(k.id) ?? 0}{' '}
-                            {keywordCounts.counts.get(k.id) === 1 ? 'item' : 'items'} hidden
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => updateKeywords((list) => unhideKeyword(list, k.id))}
-                            className="shrink-0 text-indigo-600 hover:underline"
-                          >
-                            Restore
-                          </button>
-                        </li>
-                      ))}
-                      {dismissedHere.map((d) => (
-                        <li key={d.id} className="flex items-center justify-between gap-2">
-                          <span className="truncate">
-                            {d.storeName} · {d.title}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => updateDismissed((list) => restore(list, d.id))}
-                            className="shrink-0 text-indigo-600 hover:underline"
-                          >
-                            Restore
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-              </div>
-            </details>
+          {(dismissedHere.length > 0 || keywordsHere.length > 0) && (
+            <section aria-label="Hidden results" className="space-y-2 text-xs text-gray-500">
+              <h2 className="font-semibold uppercase tracking-wide text-gray-400">Hidden results</h2>
+              <ul className="space-y-1">
+                {sortedKeywords.map((k) => (
+                  <li key={k.id} className="flex items-center justify-between gap-2">
+                    <span className="truncate">
+                      Keyword · &ldquo;{k.keyword}&rdquo; ·{' '}
+                      {k.count === 0
+                        ? 'no current matches'
+                        : `${k.count} ${k.count === 1 ? 'item' : 'items'} hidden`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateKeywords((list) => unhideKeyword(list, k.id))}
+                      className="shrink-0 text-indigo-600 hover:underline"
+                    >
+                      Restore
+                    </button>
+                  </li>
+                ))}
+                {dismissedHere.map((d) => (
+                  <li key={d.id} className="flex items-center justify-between gap-2">
+                    <span className="truncate">
+                      {d.storeName} · {d.title}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateDismissed((list) => restore(list, d.id))}
+                      className="shrink-0 text-indigo-600 hover:underline"
+                    >
+                      Restore
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {state.done && state.sources.length > 0 && (

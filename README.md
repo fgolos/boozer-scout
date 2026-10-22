@@ -13,18 +13,17 @@ source in parallel, streams results back as they arrive and tells you where it's
   or without delivery), shows free-delivery thresholds, minimum orders and small-basket fees.
 - **Best picks** — a "Best value" hero card plus "Cheapest bottle" (full-size) at a glance; €/L heat bars on
   every offer.
-- **Smart matching** — exact matches first; variants (Spritz, minis, 0%, RTD…), other sizes and partial
-  matches are tucked into **Other & hidden results**, under **Automatically set aside**, with a reason
-  on each offer. Add a size to the query (`campari 1l`) to pin it. The words "flavour" and "flavor"
-  alone do not set products aside; use per-search keyword exclusions for unwanted flavours.
+- **Name matching** — every normalized name token must occur as a whole token in the offer title,
+  in any order, ignoring case and accents. No partial-name fallback or automatic variant-keyword list.
+  Translations are not inferred: `Koskenkorva Vodka` excludes `Degtinė KOSKENKORVA`; use `Koskenkorva`
+  for a broader search. Sizes in queries are stripped before searching and do not restrict results.
+  All matching sizes, including minis, stay in the main list; use size chips to narrow them explicitly.
 - **Hide unwanted results** — hide a store's result with ×, or click a title word to hide matching titles.
-  These browser-saved, per-search exclusions appear under **Hidden by you** in the same expandable area.
-  Hidden items and keyword rules are counted separately; one keyword rule can hide multiple products.
+  These browser-saved, per-search exclusions appear in **Hidden results**, always visible when exclusions exist.
   Each keyword shows how many current offers it hides after matching, deduplication and size filtering,
-  excluding individually hidden items. The summary counts offers matching multiple keywords only once.
-  Counts update as results arrive.
-  Restore removes your exclusion, but automatic matching rules still apply. The area opens by default
-  when there are no main results.
+  excluding individually hidden items. Counts update as results arrive. Rules with no current matches
+  appear after matching rules and remain saved until explicitly restored.
+  Restore removes your exclusion; search and selected size filters still apply.
 - **Filters** — online vs. in-store, size chips, include/exclude delivery.
 - **Pickup aware** — set your city (📍, default Vilnius, remembered). Where a shop has a click & collect point in
   your city (e.g. Baltic XL Vilnius, Rimi stores) the free pickup is used for ranking; pickup elsewhere is shown

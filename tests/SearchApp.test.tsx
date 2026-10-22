@@ -400,6 +400,19 @@ describe('Offer fulfilment badges', () => {
 })
 
 describe('Shopping copy', () => {
+  it('keeps current results and the search query when clearing only the input', async () => {
+    stream([bottle])
+    renderSearch()
+    const card = screen.getByRole('article')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search text' }))
+
+    expect((screen.getByRole('combobox', { name: 'Product name' }) as HTMLInputElement).value).toBe('')
+    expect(screen.getByRole('article')).toBe(card)
+    expect(search.query).toBe('Campari')
+    expect(vi.mocked(useSearchStream).mock.lastCall?.[0]).toBe('Campari')
+  })
+
   it('removes recent and pinned searches without opening them', async () => {
     search.query = ''
     const history = togglePin(recordSearch(recordSearch([], 'Campari'), 'Lillet'), 'Campari')

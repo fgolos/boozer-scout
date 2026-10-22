@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SearchBox from '@/components/SearchBox'
 import type { HistoryEntry } from '@/lib/history'
@@ -8,7 +8,48 @@ const history: HistoryEntry[] = [
   { query: 'Aperol', lastSearchedAt: '2026-10-21T09:00:00.000Z', count: 1, pinned: false },
 ]
 
+afterEach(cleanup)
+
 describe('SearchBox', () => {
+  it('clears text without submitting and keeps the input focused for a replacement search', async () => {
+    const user = userEvent.setup()
+    const onSearch = vi.fn()
+    render(<SearchBox initialValue="cam" history={history} busy={false} onSearch={onSearch} />)
+    const input = screen.getByRole('combobox') as HTMLInputElement
+    await user.click(input)
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('listbox')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Clear search text' }))
+
+    expect(input.value).toBe('')
+    expect(document.activeElement).toBe(input)
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Clear search text' })).toBeNull()
+    expect((screen.getByRole('button', { name: 'Find' }) as HTMLButtonElement).disabled).toBe(true)
+    await user.keyboard('{Enter}')
+    expect(onSearch).not.toHaveBeenCalled()
+
+    await user.type(input, 'Aperol')
+    expect(screen.getByRole('button', { name: 'Clear search text' })).toBeTruthy()
+    await user.keyboard('{Enter}')
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith('Aperol')
+  })
+
+  it('can clear a single character using the keyboard while a search is busy', async () => {
+    const user = userEvent.setup()
+    const onSearch = vi.fn()
+    render(<SearchBox initialValue="a" history={history} busy onSearch={onSearch} />)
+
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Clear search text' }))
+    await user.keyboard('{Enter}')
+
+    expect(document.activeElement).toBe(screen.getByRole('combobox'))
+    expect(screen.queryByRole('button', { name: 'Clear search text' })).toBeNull()
+    expect(onSearch).not.toHaveBeenCalled()
+  })
+
   it('does not show duplicate history suggestions for an empty query', async () => {
     const user = userEvent.setup()
     render(<SearchBox initialValue="" history={history} busy={false} onSearch={() => {}} />)

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { suggest, type HistoryEntry } from '@/lib/history'
 
 type Props = {
@@ -15,6 +15,7 @@ export default function SearchBox({ initialValue, history, busy, onSearch }: Pro
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const listId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
   const suggestions = open && value.trim() ? suggest(history, value) : []
 
   const submit = (q: string) => {
@@ -38,6 +39,7 @@ export default function SearchBox({ initialValue, history, busy, onSearch }: Pro
       <div className="flex items-center gap-2 bg-white rounded-2xl border border-gray-200 shadow-sm focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-100 transition px-2 py-2">
         <span aria-hidden className="text-xl">🍸</span>
         <input
+          ref={inputRef}
           type="search"
           name="q"
           autoFocus
@@ -47,7 +49,7 @@ export default function SearchBox({ initialValue, history, busy, onSearch }: Pro
           role="combobox"
           aria-expanded={suggestions.length > 0}
           aria-controls={listId}
-          className="flex-1 min-w-0 py-2 text-lg outline-none placeholder:text-gray-300"
+          className="flex-1 min-w-0 py-2 text-lg outline-none placeholder:text-gray-300 [&::-webkit-search-cancel-button]:hidden"
           value={value}
           onChange={(e) => {
             setValue(e.target.value)
@@ -68,6 +70,23 @@ export default function SearchBox({ initialValue, history, busy, onSearch }: Pro
             }
           }}
         />
+        {value.length > 0 && (
+          <button
+            type="button"
+            aria-label="Clear search text"
+            title="Clear search text"
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setValue('')
+              setOpen(false)
+              setActive(-1)
+              inputRef.current?.focus()
+            }}
+            className="shrink-0 flex h-11 w-11 items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-indigo-500"
+          >
+            <span aria-hidden>×</span>
+          </button>
+        )}
         <button
           type="submit"
           disabled={value.trim().length < 2}

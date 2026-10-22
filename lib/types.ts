@@ -6,6 +6,7 @@ export type Offer = {
   sourceId: string
   title: string
   url: string | null
+  urlKind?: 'product' | 'search' | 'website'
   imageUrl: string | null
   price: number
   regularPrice: number | null

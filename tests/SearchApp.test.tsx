@@ -295,18 +295,50 @@ describe('Hidden results', () => {
 })
 
 describe('Offer fulfilment badges', () => {
-  it('offers an explicit link to the listing in a new tab only when a URL is available', () => {
+  it('links the seller name and thumbnail to the product, with no separate offer action', () => {
     const url = 'https://drinkas.lt/campari'
     stream([{ ...bottle, url }, spritz])
     const { container } = renderSearch()
     const cards = container.querySelectorAll('article')
-    const link = within(cards[1]).getByRole('link', { name: /^View offer/ })
+    const links = within(cards[1]).getAllByRole('link', { name: /Open Drinkas product page/ })
+    expect(links).toHaveLength(2)
+    for (const link of links) {
+      expect(link.getAttribute('href')).toBe(url)
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    }
+    expect(links[1].textContent?.trim()).toBe('Drinkas')
+    expect(screen.queryByText(/View offer/)).toBeNull()
+    expect(within(cards[0]).getAllByRole('link', { name: /Open Drinkas website/ })[1].textContent?.trim()).toBe('Drinkas · website')
+  })
 
-    expect(link.textContent).toBe('View offer ↗')
-    expect(link.getAttribute('href')).toBe(url)
-    expect(link.getAttribute('target')).toBe('_blank')
-    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
-    expect(within(cards[0]).queryByRole('link', { name: /^View offer/ })).toBeNull()
+  it.each([true, false])('identifies retailer search links, including legacy cached offers (metadata: %s)', (metadata) => {
+    const url = 'https://barbora.lt/paieska?q=Campari'
+    stream([{ ...bottle, storeId: 'maxima', storeName: 'Maxima', sourceId: 'pricelio', url, ...(metadata ? { urlKind: 'search' as const } : {}) }])
+    const { container } = renderSearch()
+    const card = container.querySelector('article')!
+
+    expect(within(card).getByText(/· search/)).toBeTruthy()
+    expect(within(card).getAllByRole('link', { name: /Open Maxima search results/ }).map(link => link.getAttribute('href')))
+      .toEqual([url, url])
+  })
+
+  it('labels an explicit website destination even when it is provided as the offer URL', () => {
+    stream([{ ...bottle, url: 'https://drinkas.lt', urlKind: 'website' }])
+    renderSearch()
+
+    expect(screen.getByText(/· website/)).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: /Open Drinkas website/ })).toHaveLength(2)
+  })
+
+  it('renders a plain seller name and unlinked thumbnail when no destination exists', () => {
+    stream([{ ...bottle, storeId: 'unknown', storeName: 'Unknown seller', url: null }])
+    const { container } = renderSearch()
+    const card = container.querySelector('article')!
+
+    expect(within(card).getByText('Unknown seller')).toBeTruthy()
+    expect(within(card).queryByRole('link')).toBeNull()
+    expect(card.querySelector('svg')).toBeNull()
   })
 
   it('marks delivery as included in both prices without presenting it as another charge', async () => {
@@ -322,7 +354,7 @@ describe('Offer fulfilment badges', () => {
     expect(within(card).getByText('€29.99')).toBeTruthy()
     expect(within(card).getByText(/€4\.99 delivery included$/)).toBeTruthy()
     expect(within(card).queryByText(/\+ €4\.99 delivery$/)).toBeNull()
-    expect(screen.getByText(/Prices include delivery, or local pickup where available/)).toBeTruthy()
+    expect(screen.queryByText(/Prices include delivery, or local pickup where available/)).toBeNull()
     expect(within(card).getByText('−20%')).toBeTruthy()
 
     await userEvent.click(screen.getAllByRole('switch', { name: 'Include delivery cost' })[0])

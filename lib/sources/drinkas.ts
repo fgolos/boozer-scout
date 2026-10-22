@@ -28,6 +28,7 @@ export function parseDrinkas(html: string): Offer[] {
       sourceId: 'drinkas',
       title,
       url: absoluteUrl(link.attr('href'), BASE),
+      urlKind: 'product',
       imageUrl: img.attr('data-src') ?? img.attr('src') ?? null,
       price,
       regularPrice: oldPrice != null && oldPrice > price ? oldPrice : null,

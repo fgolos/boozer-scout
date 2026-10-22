@@ -53,6 +53,14 @@ function Thumbnail({ imageUrl }: { imageUrl: string | null }) {
   return <img src={imageUrl} alt="" loading="lazy" className="max-w-full max-h-full object-contain" />
 }
 
+function ExternalLinkIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="inline-block h-3 w-3 align-baseline">
+      <path d="M6 3H3v10h10v-3M9 2h5v5M7 9l7-7" />
+    </svg>
+  )
+}
+
 /** Renders a title with each word individually, plainly clickable to hide all results whose title contains that word. */
 function TitleWords({ title, onHideWord, getHideWordCount }: { title: string } & Pick<Props, 'onHideWord' | 'getHideWordCount'>) {
   if (!onHideWord) return <>{title}</>
@@ -105,14 +113,19 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, onDi
   const color = heatColor(priceHeat(perL, range))
   const width = perL != null && barMax ? Math.max(6, (perL / barMax) * 100) : 0
   const homepage = getStore(o.storeId).homepage
+  const destination = o.url || homepage
+  // Older cached Pricelio offers contain retailer search URLs without destination metadata.
+  const destinationKind = o.url ? (o.urlKind ?? (o.sourceId === 'pricelio' ? 'search' : 'product')) : 'website'
+  const destinationLabel = destinationKind === 'product' ? 'product page' : destinationKind === 'search' ? 'search results' : 'website'
+  const linkLabel = `Open ${o.storeName} ${destinationLabel} (opens in a new tab)`
 
   return (
     <article
       className={`bg-white rounded-xl border border-gray-200 px-3 py-2.5 shadow-sm flex gap-3 ${o.inStock ? '' : 'opacity-60'}`}
     >
       <div className="relative shrink-0 w-14 h-14 rounded-lg bg-gray-50 overflow-hidden">
-        {o.url ? (
-          <a href={o.url} title="Open product page" className="w-full h-full flex items-center justify-center">
+        {destination ? (
+          <a href={destination} target="_blank" rel="noopener noreferrer" aria-label={linkLabel} title={linkLabel} className="w-full h-full flex items-center justify-center">
             <Thumbnail imageUrl={o.imageUrl} />
           </a>
         ) : (
@@ -130,12 +143,14 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, onDi
       <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            {homepage ? (
-              <a href={homepage} className="text-xs font-semibold text-indigo-600 hover:underline">
+            {destination ? (
+              <a href={destination} target="_blank" rel="noopener noreferrer" aria-label={linkLabel} title={linkLabel} className="text-xs font-semibold text-indigo-600 hover:underline">
                 {o.storeName}
+                {destinationKind !== 'product' && <span className="font-normal"> · {destinationKind === 'search' ? 'search' : 'website'}</span>}
+                {' '}<ExternalLinkIcon />
               </a>
             ) : (
-              <div className="text-xs font-semibold text-indigo-600">{o.storeName}</div>
+              <div className="text-xs font-semibold text-gray-600">{o.storeName}</div>
             )}
             <div className="text-sm font-medium text-gray-900 line-clamp-2">
               <TitleWords title={o.title} onHideWord={onHideWord} getHideWordCount={getHideWordCount} />
@@ -185,17 +200,6 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, onDi
             <Badge tone="amber">free delivery from {formatEur(o.freeShippingFrom)}</Badge>
           )}
           {o.belowMinOrder != null && <Badge tone="amber">min. order {formatEur(o.belowMinOrder)}</Badge>}
-          {o.url && (
-            <a
-              href={o.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`View offer for ${o.title} at ${o.storeName} (opens in a new tab)`}
-              className="ml-auto shrink-0 py-1 text-xs font-semibold text-indigo-600 hover:underline"
-            >
-              View offer ↗
-            </a>
-          )}
         </div>
       </div>
     </article>

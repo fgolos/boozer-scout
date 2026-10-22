@@ -39,6 +39,7 @@ export function parseBalticXl(html: string): Offer[] {
       sourceId: 'balticxl',
       title,
       url: absoluteUrl(link.attr('href'), BASE),
+      urlKind: 'product',
       imageUrl: card.find('img').first().attr('src') ?? null,
       price,
       regularPrice: oldPrice != null && oldPrice > price ? oldPrice : null,

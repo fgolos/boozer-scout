@@ -39,6 +39,7 @@ export function parseWoo(products: WooProduct[], storeId: string): Offer[] {
         sourceId: storeId,
         title,
         url: p.permalink,
+        urlKind: 'product',
         imageUrl: p.images?.[0]?.src ?? null,
         price,
         regularPrice: regular > price ? regular : null,

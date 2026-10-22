@@ -48,6 +48,7 @@ export function parsePricelio(items: PricelioItem[], query: string): Offer[] {
         sourceId: 'pricelio',
         title: item.name,
         url: STORES[chainId]?.searchUrl?.(query) ?? null,
+        urlKind: 'search',
         imageUrl: item.image_url,
         price,
         regularPrice: regular > price ? regular : null,

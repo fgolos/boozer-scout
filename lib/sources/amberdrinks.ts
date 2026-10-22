@@ -29,6 +29,7 @@ export function parseAmberdrinks(html: string): Offer[] {
       sourceId: 'amberdrinks',
       title,
       url: absoluteUrl(link.attr('href'), BASE),
+      urlKind: 'product',
       imageUrl: img.attr('data-src') ?? img.attr('src') ?? null,
       price,
       regularPrice: oldPrice != null && oldPrice > price ? oldPrice : null,

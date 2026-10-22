@@ -28,6 +28,7 @@ describe('source parsers (saved fixtures)', () => {
     const offers = parseGerimas(json('gerimas-suggest.json'))
     expect(offers[0]).toMatchObject({ title: 'CAMPARI Bitter 1L (25%)', price: 24.99, volumeL: 1, abv: 25 })
     expect(offers[0].url).toBe('https://gerimas.lt/products/campari-bitter-1l-26')
+    expect(offers[0].urlKind).toBe('product')
   })
 
   it('rimi html', () => {
@@ -79,6 +80,7 @@ describe('source parsers (saved fixtures)', () => {
     expect(offers.map((o) => o.storeId)).toEqual(['iki', 'maxima'])
     expect(offers[1]).toMatchObject({ price: 19.99, regularPrice: 24.95, volumeL: 0.7, storeName: 'Maxima / Barbora' })
     expect(offers[1].url).toBe('https://barbora.lt/paieska?q=campari')
+    expect(offers[1].urlKind).toBe('search')
   })
 
   it('keeps offline Rimi prices alongside the dedicated online adapter', () => {

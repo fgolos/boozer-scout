@@ -87,11 +87,6 @@ export default function ResultsToolbar({ count, sizes, options, onChange }: Prop
         {deliveryControl}
       </div>
 
-      {options.includeShipping && (
-        <p className="text-xs text-gray-500">
-          Prices include delivery, or local pickup where available. In-store prices are unchanged.
-        </p>
-      )}
       {hasSizes && <FilterBar options={options} sizes={sizes} onChange={onChange} />}
     </div>
   )

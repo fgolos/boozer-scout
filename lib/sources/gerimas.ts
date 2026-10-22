@@ -34,6 +34,7 @@ export function parseGerimas(json: ShopifySuggest): Offer[] {
         sourceId: 'gerimas',
         title: p.title,
         url: absoluteUrl(p.url, BASE),
+        urlKind: 'product',
         imageUrl: p.image ?? null,
         price,
         regularPrice: compare > price ? compare : null,

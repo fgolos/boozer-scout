@@ -30,6 +30,7 @@ export function parseRimi(html: string): Offer[] {
       sourceId: 'rimi',
       title,
       url: absoluteUrl(card.find('a.card__url').attr('href'), BASE),
+      urlKind: 'product',
       imageUrl: img.attr('data-src') ?? img.attr('src') ?? null,
       price,
       regularPrice: oldPrice != null && oldPrice > price ? oldPrice : null,

@@ -8,7 +8,7 @@ export type Prefs = {
 }
 
 export const PREFS_KEY = 'boozer-scout:prefs'
-export const CITIES = ['Vilnius', 'Kaunas', 'Klaipėda', 'Šiauliai', 'Panevėžys', 'Trakai']
+export const CITIES = ['Vilnius', 'Kaunas', 'Klaipėda', 'Šiauliai', 'Panevėžys', 'Trakai', 'Palanga']
 
 const DEFAULT_PREFS: Prefs = { city: DEFAULT_RANK_OPTIONS.city }
 const listeners = new Set<() => void>()

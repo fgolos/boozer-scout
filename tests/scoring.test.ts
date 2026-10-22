@@ -51,8 +51,8 @@ describe('rankOffers', () => {
 
   it('ranks by shelf price per litre by default (delivery excluded)', () => {
     const r = rankOffers(offers, q, DEFAULT_RANK_OPTIONS)
-    expect(r.exact.map((o) => o.storeId)).toEqual(['drinkas', 'gerimas', 'maxima', 'anereta', 'rimi'])
-    expect(r.bestValue?.storeId).toBe('drinkas')
+    expect(r.exact.map((o) => o.storeId)).toEqual(['maxima', 'drinkas', 'gerimas', 'anereta', 'rimi'])
+    expect(r.bestValue?.storeId).toBe('maxima')
     expect(r.lowestTotal?.storeId).toBe('maxima')
     expect(r.sizes).toEqual([0.7, 1])
   })
@@ -88,17 +88,32 @@ describe('rankOffers', () => {
     expect(r.bestValue?.storeId).toBe('maxima')
   })
 
+  it('keeps online alternatives visible but ranks in-store prices first', () => {
+    const result = rankOffers(
+      [
+        offer({ storeId: 'iki', channel: 'online', price: 10 }),
+        offer({ storeId: 'iki', channel: 'offline', price: 18 }),
+      ],
+      q,
+      DEFAULT_RANK_OPTIONS,
+    )
+    expect(result.exact.map((o) => o.channel)).toEqual(['offline', 'online'])
+    expect(result.exact).toHaveLength(2)
+    expect(result.bestValue?.channel).toBe('offline')
+    expect(result.lowestTotal?.channel).toBe('offline')
+  })
+
   it('filters by one or more sizes at once', () => {
     expect(rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, sizeFilter: [0.7] }).exact.map((o) => o.storeId)).toEqual(['maxima'])
     expect(rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, sizeFilter: [0.7, 1] }).exact.map((o) => o.storeId)).toEqual([
+      'maxima',
       'drinkas',
       'gerimas',
-      'maxima',
       'rimi',
     ])
   })
 
-  it('computes discount, free-shipping gap and min-order flags', () => {
+  it('computes discount, free-delivery threshold and min-order flags', () => {
     const r = rankOffers(
       [...offers, offer({ storeId: 'iki', sourceId: 'pricelio', title: 'Campari 1L', price: 25 })],
       q,
@@ -107,8 +122,18 @@ describe('rankOffers', () => {
     const maxima = r.exact.find((o) => o.storeId === 'maxima')!
     expect(maxima.discountPct).toBe(20)
     const gerimas = r.exact.find((o) => o.storeId === 'gerimas')!
-    expect(gerimas.toFreeShipping).toBe(55.01)
-    expect(r.exact.find((o) => o.storeId === 'iki')!.belowMinOrder).toBe(29.99)
+    expect(gerimas.freeShippingFrom).toBe(80)
+    expect(r.exact.find((o) => o.storeId === 'iki')!.belowMinOrder).toBeNull()
+  })
+
+  it.each([79.99, 80, 80.01])('handles the free-delivery threshold at a price of %s', (price) => {
+    const ranked = rankOffers(
+      [offer({ storeId: 'gerimas', price })],
+      q,
+      DEFAULT_RANK_OPTIONS,
+    ).exact[0]
+    expect(ranked.freeShippingFrom).toBe(price < 80 ? 80 : null)
+    expect(ranked.shipping).toBe(price < 80 ? 4.99 : 0)
   })
 
   it('prefers full-size bottles for lowest total unless only minis exist', () => {
@@ -135,11 +160,51 @@ describe('rankOffers', () => {
       expect(b.effectiveTotal).toBe(21.99)
       expect(b.pickupHere?.address).toMatch(/Pelesos/)
       expect(b.belowMinOrder).toBe(50)
-      expect(b.toFreeShipping).toBeNull()
+      expect(b.freeShippingFrom).toBeNull()
       const rm = r.exact.find((o) => o.storeId === 'rimi')!
       expect(rm.fulfilment).toBe('pickup')
       expect(rm.belowMinOrder).toBeNull() // pickup minimum is 19.99, not the 29.99 delivery minimum
       expect(r.bestValue?.storeId).toBe('balticxl')
+    })
+
+    it('uses free Amber Drinks and Bottlery store pickup in supported cities', () => {
+      const amber = rankOffers(
+        [offer({ storeId: 'amberdrinks', price: 25 })],
+        q,
+        { ...DEFAULT_RANK_OPTIONS, city: 'Vilnius' },
+      ).exact[0]
+      expect(amber.fulfilment).toBe('pickup')
+      expect(amber.pickupHere?.address).toBe('Metalo g. 2B')
+      expect(amber.effectiveTotal).toBe(25)
+
+      const bottlery = rankOffers(
+        [offer({ storeId: 'bottlery', price: 25 })],
+        q,
+        { ...DEFAULT_RANK_OPTIONS, city: 'Kaunas' },
+      ).exact[0]
+      expect(bottlery.fulfilment).toBe('pickup')
+      expect(bottlery.pickupHere?.count).toBe(4)
+      expect(bottlery.effectiveTotal).toBe(25)
+    })
+
+    it('uses free pickup for IKI and Maxima/Barbora in supported cities', () => {
+      const iki = rankOffers(
+        [offer({ storeId: 'iki', sourceId: 'pricelio', price: 25 })],
+        q,
+        { ...DEFAULT_RANK_OPTIONS, city: 'Vilnius' },
+      ).exact[0]
+      expect(iki.fulfilment).toBe('pickup')
+      expect(iki.effectiveTotal).toBe(25)
+      expect(iki.belowMinOrder).toBeNull()
+
+      const maxima = rankOffers(
+        [offer({ storeId: 'maxima', sourceId: 'pricelio', price: 25 })],
+        q,
+        { ...DEFAULT_RANK_OPTIONS, city: 'Kaunas' },
+      ).exact[0]
+      expect(maxima.fulfilment).toBe('pickup')
+      expect(maxima.effectiveTotal).toBe(25)
+      expect(maxima.belowMinOrder).toBeNull()
     })
 
     it('does not count pickup in another city, but reports where it is', () => {

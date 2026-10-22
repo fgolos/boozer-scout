@@ -47,7 +47,7 @@ export type RankedOffer = Offer & {
   effectiveTotal: number
   effectivePerL: number | null
   discountPct: number | null
-  toFreeShipping: number | null
+  freeShippingFrom: number | null
   belowMinOrder: number | null
 }
 
@@ -112,9 +112,9 @@ export function enrichOffer(offer: Offer, match: MatchResult, opts: RankOptions 
     effectiveTotal,
     effectivePerL: totalL ? effectiveTotal / totalL : null,
     discountPct,
-    toFreeShipping:
+    freeShippingFrom:
       fulfilment === 'delivery' && policy.freeOver != null && offer.price < policy.freeOver
-        ? round2(policy.freeOver - offer.price)
+        ? policy.freeOver
         : null,
     belowMinOrder: online && minOrder != null && offer.price < minOrder ? minOrder : null,
   }
@@ -128,6 +128,7 @@ export function sortValue(o: RankedOffer, opts: RankOptions): number | null {
 
 export function compareOffers(a: RankedOffer, b: RankedOffer, opts: RankOptions): number {
   if (a.inStock !== b.inStock) return a.inStock ? -1 : 1
+  if (a.channel !== b.channel) return a.channel === 'offline' ? -1 : 1
   const va = sortValue(a, opts)
   const vb = sortValue(b, opts)
   if (va == null && vb == null) return a.price - b.price
@@ -173,7 +174,9 @@ export function rankOffers(offers: Offer[], query: ParsedQuery, opts: RankOption
   // Prefer full-size bottles so a 50 ml mini doesn't win "cheapest bottle".
   const fullSize = buyable.filter((o) => o.volumeL != null && o.volumeL >= FULL_SIZE_L)
   const lowestTotal =
-    [...(fullSize.length ? fullSize : buyable)].sort((a, b) => totalFor(a, opts) - totalFor(b, opts))[0] ?? null
+    [...(fullSize.length ? fullSize : buyable)].sort((a, b) =>
+      compareOffers(a, b, { ...opts, sort: 'total' }),
+    )[0] ?? null
 
   const sizes = [
     ...new Set(
@@ -193,13 +196,12 @@ export function rankOffers(offers: Offer[], query: ParsedQuery, opts: RankOption
 }
 
 const sortPerL = (o: RankedOffer, opts: RankOptions) => (opts.includeShipping ? o.effectivePerL : o.shelfPerL)
-const totalFor = (o: RankedOffer, opts: RankOptions) => (opts.includeShipping ? o.effectiveTotal : o.price)
 
 function bestByPerL(offers: RankedOffer[], opts: RankOptions): RankedOffer | null {
   return (
     [...offers]
       .filter((o) => sortPerL(o, opts) != null)
-      .sort((a, b) => (sortPerL(a, opts) as number) - (sortPerL(b, opts) as number))[0] ?? null
+      .sort((a, b) => compareOffers(a, b, { ...opts, sort: 'perL' }))[0] ?? null
   )
 }
 

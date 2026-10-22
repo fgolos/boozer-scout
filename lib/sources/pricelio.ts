@@ -25,16 +25,16 @@ const CHAIN_IDS: Record<string, string> = {
 }
 const UNIT_TO_L: Record<string, number> = { ml: 0.001, cl: 0.01, l: 1 }
 
-/** Chains covered by a dedicated adapter; their Pricelio rows are skipped to avoid duplicates. */
+/** Chains with dedicated online adapters; keep their separate in-store Pricelio prices. */
 const DIRECT_CHAINS = new Set(['rimi'])
 
 export function parsePricelio(items: PricelioItem[], query: string): Offer[] {
   return items.flatMap((item) => {
     const chainId = CHAIN_IDS[item.store_chain.toLowerCase()] ?? storeIdFromName(item.store_chain)
-    if (DIRECT_CHAINS.has(chainId)) return []
     const price = item.best_price
     if (price == null || price <= 0) return []
     const channel = item.best_source === 'ONLINE' ? 'online' : 'offline'
+    if (DIRECT_CHAINS.has(chainId) && channel === 'online') return []
     const store = getStore(chainId, item.store_chain, channel)
     const unit = item.pack_size_unit?.toLowerCase() ?? ''
     const fromApi =

@@ -74,11 +74,45 @@ describe('source parsers (saved fixtures)', () => {
     expect(offers.find((o) => o.title === 'Rooster Rojo Ahumado')).toMatchObject({ price: 33.99, volumeL: 0.7, abv: 40 })
   })
 
-  it('pricelio json skips chains with dedicated adapters and maps the rest', () => {
+  it('pricelio skips online Rimi rows covered by its adapter and maps chain shelf prices', () => {
     const offers = parsePricelio(json('pricelio.json'), 'campari')
     expect(offers.map((o) => o.storeId)).toEqual(['iki', 'maxima'])
     expect(offers[1]).toMatchObject({ price: 19.99, regularPrice: 24.95, volumeL: 0.7, storeName: 'Maxima / Barbora' })
     expect(offers[1].url).toBe('https://barbora.lt/paieska?q=campari')
+  })
+
+  it('keeps offline Rimi prices alongside the dedicated online adapter', () => {
+    const offers = parsePricelio(
+      [
+        {
+          name: 'Campari Bitter 700 ml',
+          image_url: null,
+          pack_size_value: 700,
+          pack_size_unit: 'ml',
+          best_price: 19.99,
+          best_source: 'FLYER',
+          store_chain: 'Rimi',
+          old_price: null,
+          actual_price: null,
+          updated_at: null,
+        },
+        {
+          name: 'Campari Bitter 700 ml',
+          image_url: null,
+          pack_size_value: 700,
+          pack_size_unit: 'ml',
+          best_price: 20.99,
+          best_source: 'ONLINE',
+          store_chain: 'Rimi',
+          old_price: null,
+          actual_price: null,
+          updated_at: null,
+        },
+      ],
+      'campari',
+    )
+    expect(offers).toHaveLength(1)
+    expect(offers[0]).toMatchObject({ storeId: 'rimi', channel: 'offline', price: 19.99 })
   })
 
   it('pricelio json maps the Promo Cash&Carry chain to the epromo store', () => {

@@ -1,7 +1,8 @@
 # 🔎 Boozer Scout
 
 Find the cheapest place in Lithuania to buy a bottle of booze or a mixer — online shops **and** the big
-chains' shelf prices — ranked by **€ per litre with delivery included**.
+chains' shelf prices — ranked by **€ per litre**, with in-store prices first and delivery costs available
+as an optional comparison.
 
 Type a product (`Campari`, `Koskenkorva 1L`, `Lillet Blanc`, `Fever-Tree tonic`…) and Boozer Scout asks every
 source in parallel, streams results back as they arrive and tells you where it's cheapest.
@@ -9,8 +10,9 @@ source in parallel, streams results back as they arrive and tells you where it's
 ## Features
 
 - **One search, many stores** — 7 sources queried in parallel, results stream in live with per-source status.
-- **Fair comparison** — normalises bottle sizes and multipacks, ranks by €/L incl. delivery (or €/bottle,
-  or without delivery), shows free-delivery thresholds, minimum orders and small-basket fees.
+- **Fair comparison** — normalises bottle sizes and multipacks, ranks in-store prices first and keeps
+  online alternatives visible; optionally compare €/L or €/bottle with delivery included, and see
+  free-delivery order thresholds (not the amount left to add), minimum orders and small-basket fees.
 - **Best picks** — a "Best value" hero card plus "Cheapest bottle" (full-size) at a glance; €/L heat bars on
   every offer.
 - **Name matching** — every normalized name token must occur as a whole token in the offer title,
@@ -24,10 +26,14 @@ source in parallel, streams results back as they arrive and tells you where it's
   excluding individually hidden items. Counts update as results arrive. Rules with no current matches
   appear after matching rules and remain saved until explicitly restored.
   Restore removes your exclusion; search and selected size filters still apply.
-- **Filters** — online vs. in-store, size chips, include/exclude delivery.
+- **Comparison controls** — size chips, €/litre or €/bottle, and toggle delivery costs on or off.
 - **Pickup aware** — set your city (📍, default Vilnius, remembered). Where a shop has a click & collect point in
-  your city (e.g. Baltic XL Vilnius, Rimi stores) the free pickup is used for ranking; pickup elsewhere is shown
-  ("free pickup only in Kaunas") but not counted. Untick "Pickup OK" to rank by courier delivery only.
+  your city (e.g. IKI, Maxima/Barbora, Baltic XL, Rimi, Bottlery, Amber Drinks) the free pickup is used for ranking;
+  pickup elsewhere is shown ("free pickup only in Kaunas") but not counted. Where there is no pickup point in your
+  city, courier delivery costs are used for online offers. Local pickup badges stay concise ("free pickup");
+  city, address and pickup-point details are listed on the Stores page.
+- **In-store first** — physical-store prices from grocery chains and other sources rank before delivery listings;
+  online alternatives remain available below them. Rimi's in-store Pricelio prices are included alongside its online listings.
 - **Search history** — recent and ⭐ pinned searches with the last best price; suggestions while typing.
 - **Caching** — results are cached per source for 12 h (prices don't change often); "Refresh prices" bypasses it.
 

@@ -238,3 +238,17 @@ describe('Hidden results', () => {
     expect(JSON.parse(window.localStorage.getItem(HIDDEN_KEYWORDS_KEY)!)).toEqual(rules)
   })
 })
+
+describe('Offer fulfilment badges', () => {
+  it('keeps pickup and free-delivery badges concise and clear', () => {
+    stream([
+      { ...bottle, storeId: 'rimi', storeName: 'Rimi', sourceId: 'pricelio' },
+      { ...bottle, storeId: 'gerimas', storeName: 'Gėrimas.lt', sourceId: 'gerimas' },
+    ])
+    renderSearch()
+
+    expect(screen.getByText('🏬 free pickup')).toBeTruthy()
+    expect(screen.getByText('free delivery from €80.00')).toBeTruthy()
+    expect(screen.queryByText(/free pickup ·/)).toBeNull()
+  })
+})

@@ -36,7 +36,7 @@ export function shippingLabel(o: RankedOffer): string {
   if (o.fulfilment === 'store') return 'in store'
   if (o.fulfilment === 'pickup') {
     const fee = getStore(o.storeId).shipping.pickup?.fee ?? 0
-    return `${feeText(fee)} pickup · ${o.pickupHere ? pickupPlace(o.pickupHere) : ''}`
+    return `${feeText(fee)} pickup`
   }
   if (o.shipping === 0) return 'free delivery'
   if (o.shippingEstimated) return `+ ~${formatEur(o.shipping)} delivery (est.)`
@@ -86,7 +86,7 @@ export function FulfilmentBadges({ offer: o }: { offer: RankedOffer }) {
         <Badge>or 🚚 +{formatEur(o.deliveryCost)} delivery</Badge>
       )}
       {o.fulfilment === 'delivery' && o.pickupHere && (
-        <Badge tone="green">🏬 {feeText(pickupFee)} pickup · {pickupPlace(o.pickupHere)}</Badge>
+        <Badge tone="green">🏬 {feeText(pickupFee)} pickup</Badge>
       )}
       {o.pickupElsewhere.length > 0 && (
         <Badge>🏬 {feeText(pickupFee)} pickup only in {o.pickupElsewhere.join(', ')}</Badge>
@@ -96,8 +96,7 @@ export function FulfilmentBadges({ offer: o }: { offer: RankedOffer }) {
 }
 
 export default function OfferCard({ offer: o, rank, options, range, barMax, onDismiss, onHideWord }: Props) {
-  // The headline €/L and the "/bottle" total both follow the shelf-vs-incl.-delivery lens (FilterBar's
-  // "Shelf price" / "+ Delivery" toggle), so the two numbers shown always describe the same scenario.
+  // Keep the headline €/L and bottle total on the same side of the delivery-cost toggle.
   const perL = options.includeShipping ? o.effectivePerL : o.shelfPerL
   const bottleTotal = options.includeShipping ? o.effectiveTotal : o.price
   const color = heatColor(priceHeat(perL, range))
@@ -175,8 +174,8 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, onDi
           {o.abv != null && <Badge>{o.abv}%</Badge>}
           <FulfilmentBadges offer={o} />
           {o.discountPct != null && <Badge tone="red">−{o.discountPct}%</Badge>}
-          {o.toFreeShipping != null && o.shipping != null && o.shipping > 0 && (
-            <Badge tone="amber">free delivery if +{formatEur(o.toFreeShipping)}</Badge>
+          {o.freeShippingFrom != null && o.shipping > 0 && (
+            <Badge tone="amber">free delivery from {formatEur(o.freeShippingFrom)}</Badge>
           )}
           {o.belowMinOrder != null && <Badge tone="amber">min. order {formatEur(o.belowMinOrder)}</Badge>}
           {o.sourceId !== o.storeId && <Badge>via {o.sourceId}</Badge>}

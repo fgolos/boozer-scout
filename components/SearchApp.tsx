@@ -21,7 +21,6 @@ import { useHistory } from '@/lib/useHistory'
 import { usePrefs } from '@/lib/usePrefs'
 import { useSearchStream } from '@/lib/useSearchStream'
 
-const EXAMPLES = ['Campari', 'Aperol', 'Koskenkorva 1L', 'Lillet Blanc', 'Fever-Tree tonic', 'Hendrick’s']
 const PAGE = 15
 
 export default function SearchApp() {
@@ -181,26 +180,12 @@ export default function SearchApp() {
       </div>
 
       {!query && (
-        <>
-          <div className="flex flex-wrap justify-center gap-2">
-            {EXAMPLES.map((ex) => (
-              <button
-                key={ex}
-                type="button"
-                onClick={() => runSearch(ex)}
-                className="px-3 py-1 rounded-full bg-white border border-gray-200 text-sm text-gray-600 hover:border-indigo-300 hover:text-indigo-600 transition"
-              >
-                {ex}
-              </button>
-            ))}
-          </div>
-          <RecentSearches
-            history={history}
-            onSelect={runSearch}
-            onTogglePin={(q) => updateHistory((l) => togglePin(l, q))}
-            onRemove={(q) => updateHistory((l) => removeEntry(l, q))}
-          />
-        </>
+        <RecentSearches
+          history={history}
+          onSelect={runSearch}
+          onTogglePin={(q) => updateHistory((l) => togglePin(l, q))}
+          onRemove={(q) => updateHistory((l) => removeEntry(l, q))}
+        />
       )}
 
       {query && (

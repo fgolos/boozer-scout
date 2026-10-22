@@ -15,7 +15,7 @@ export default function SearchBox({ initialValue, history, busy, onSearch }: Pro
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const listId = useId()
-  const suggestions = open ? suggest(history, value) : []
+  const suggestions = open && value.trim() ? suggest(history, value) : []
 
   const submit = (q: string) => {
     const trimmed = q.trim()
@@ -35,7 +35,7 @@ export default function SearchBox({ initialValue, history, busy, onSearch }: Pro
         submit(active >= 0 && suggestions[active] ? suggestions[active].query : value)
       }}
     >
-      <div className="flex items-center gap-2 bg-white rounded-2xl border border-gray-200 shadow-sm focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-100 transition px-4 py-2">
+      <div className="flex items-center gap-2 bg-white rounded-2xl border border-gray-200 shadow-sm focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-100 transition px-2 py-2">
         <span aria-hidden className="text-xl">🍸</span>
         <input
           type="search"

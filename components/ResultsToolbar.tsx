@@ -48,10 +48,10 @@ export default function ResultsToolbar({ count, sizes, options, onChange }: Prop
       onChange={(total) => set({ sort: total ? 'total' : 'perL' })}
     />
   )
-  // Controls which number is primary on every card: shelf price, or shelf + delivery/pickup cost.
+  // Both prices use the same basis: shelf price, or shelf + delivery/pickup cost.
   const deliveryControl = (
     <SwitchFlanked
-      b="+ Delivery"
+      b="Delivery"
       ariaLabel="Include delivery cost"
       value={options.includeShipping}
       onChange={(includeShipping) => set({ includeShipping })}
@@ -87,6 +87,11 @@ export default function ResultsToolbar({ count, sizes, options, onChange }: Prop
         {deliveryControl}
       </div>
 
+      {options.includeShipping && (
+        <p className="text-xs text-gray-500">
+          Prices include delivery, or local pickup where available. In-store prices are unchanged.
+        </p>
+      )}
       {hasSizes && <FilterBar options={options} sizes={sizes} onChange={onChange} />}
     </div>
   )

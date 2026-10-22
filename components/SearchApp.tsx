@@ -147,7 +147,7 @@ export default function SearchApp() {
             Where is it <span className="text-indigo-600">cheapest</span>?
           </h1>
           <p className="mt-2 text-sm text-gray-500">
-            Searches Lithuanian shops & chains and ranks them by price per litre, delivery included.
+            Compare prices per litre across Lithuanian shops & chains. Include delivery costs when you need them.
           </p>
         </div>
       )}
@@ -262,12 +262,12 @@ export default function SearchApp() {
           )}
 
           {state.done && state.sources.length > 0 && (
-            <footer className="flex items-center justify-between text-xs text-gray-400 pt-2 border-t border-gray-200">
+            <footer className="flex items-start justify-between gap-3 text-xs text-gray-400 pt-2 border-t border-gray-200">
               <span>
-                {oldest ? `Some prices cached ${timeAgo(oldest)}` : 'Fresh prices'} · delivery fees are estimates for
-                Vilnius
+                {oldest ? `Some prices cached ${timeAgo(oldest)}` : 'Fresh prices'} · delivery fees are estimates;
+                confirm at checkout.
               </span>
-              <button type="button" onClick={() => setNonce((n) => n + 1)} className="text-indigo-600 hover:underline">
+              <button type="button" onClick={() => setNonce((n) => n + 1)} className="shrink-0 whitespace-nowrap text-indigo-600 hover:underline">
                 ↻ Refresh prices
               </button>
             </footer>

@@ -240,6 +240,85 @@ describe('Hidden results', () => {
 })
 
 describe('Offer fulfilment badges', () => {
+  it('offers an explicit link to the listing in a new tab only when a URL is available', () => {
+    const url = 'https://drinkas.lt/campari'
+    stream([{ ...bottle, url }, spritz])
+    const { container } = renderSearch()
+    const cards = container.querySelectorAll('article')
+    const link = within(cards[1]).getByRole('link', { name: /^View offer/ })
+
+    expect(link.textContent).toBe('View offer ↗')
+    expect(link.getAttribute('href')).toBe(url)
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(within(cards[0]).queryByRole('link', { name: /^View offer/ })).toBeNull()
+  })
+
+  it('marks delivery as included in both prices without presenting it as another charge', async () => {
+    stream([{ ...bottle, regularPrice: 25 }])
+    const { container } = renderSearch()
+    const card = container.querySelector('article')!
+
+    expect(within(card).getAllByText('€20.00')).toHaveLength(2)
+    expect(within(card).getByText(/\+ €4\.99 delivery$/)).toBeTruthy()
+    await userEvent.click(screen.getAllByRole('switch', { name: 'Include delivery cost' })[0])
+
+    expect(within(card).getAllByText('€24.99')).toHaveLength(2)
+    expect(within(card).getByText('€29.99')).toBeTruthy()
+    expect(within(card).getByText(/€4\.99 delivery included$/)).toBeTruthy()
+    expect(within(card).queryByText(/\+ €4\.99 delivery$/)).toBeNull()
+    expect(screen.getByText(/Prices include delivery, or local pickup where available/)).toBeTruthy()
+    expect(within(card).getByText('−20%')).toBeTruthy()
+
+    await userEvent.click(screen.getAllByRole('switch', { name: 'Include delivery cost' })[0])
+    expect(within(card).getAllByText('€20.00')).toHaveLength(2)
+    expect(within(card).getByText(/\+ €4\.99 delivery$/)).toBeTruthy()
+    expect(screen.queryByText(/Prices include delivery, or local pickup where available/)).toBeNull()
+  })
+
+  it('keeps unknown delivery fees explicitly estimated when included', async () => {
+    stream([{ ...bottle, storeId: 'balticxl', storeName: 'Baltic XL' }])
+    renderSearch()
+    await userEvent.selectOptions(screen.getAllByRole('combobox', { name: 'My city' })[0], 'Kaunas')
+    await userEvent.click(screen.getAllByRole('switch', { name: 'Include delivery cost' })[0])
+
+    expect(screen.getByText(/~€4\.99 delivery included \(est\.\)$/)).toBeTruthy()
+  })
+
+  it('does not describe an alternative courier fee as included when local pickup is used', async () => {
+    stream([{ ...bottle, storeId: 'rimi', storeName: 'Rimi' }])
+    const { container } = renderSearch()
+    const card = container.querySelector('article')!
+    await userEvent.selectOptions(screen.getAllByRole('combobox', { name: 'My city' })[0], 'Vilnius')
+    await userEvent.click(screen.getAllByRole('switch', { name: 'Include delivery cost' })[0])
+
+    expect(within(card).getAllByText('€20.00')).toHaveLength(2)
+    expect(within(card).getByText('🏬 free pickup')).toBeTruthy()
+    expect(within(card).getByText(/or .* \+€3\.99 delivery$/)).toBeTruthy()
+    expect(within(card).queryByText(/delivery included/)).toBeNull()
+  })
+
+  it('leaves in-store prices unchanged when delivery is included', async () => {
+    stream([{ ...bottle, channel: 'offline' }])
+    const { container } = renderSearch()
+    await userEvent.click(screen.getAllByRole('switch', { name: 'Include delivery cost' })[0])
+    const card = container.querySelector('article')!
+
+    expect(within(card).getAllByText('€20.00')).toHaveLength(2)
+    expect(within(card).getByText('🏪 in store')).toBeTruthy()
+    expect(within(card).queryByText(/delivery included/)).toBeNull()
+  })
+
+  it('continues to identify free delivery without suggesting an extra fee', async () => {
+    stream([{ ...bottle, price: 300 }])
+    const { container } = renderSearch()
+    await userEvent.click(screen.getAllByRole('switch', { name: 'Include delivery cost' })[0])
+    const card = container.querySelector('article')!
+
+    expect(within(card).getAllByText('€300.00')).toHaveLength(2)
+    expect(within(card).getByText('🚚 free delivery')).toBeTruthy()
+  })
+
   it('keeps volume beside the price without volume, strength, or source chips', () => {
     stream([{ ...bottle, sourceId: 'pricelio' }])
     const { container } = renderSearch()
@@ -262,5 +341,27 @@ describe('Offer fulfilment badges', () => {
     expect(screen.getByText('🏬 free pickup')).toBeTruthy()
     expect(screen.getByText('free delivery from €80.00')).toBeTruthy()
     expect(screen.queryByText(/free pickup ·/)).toBeNull()
+  })
+})
+
+describe('Shopping copy', () => {
+  it('describes delivery as optional on the home page', () => {
+    search.query = ''
+    renderSearch()
+
+    expect(screen.getByText(/Include delivery costs when you need them/)).toBeTruthy()
+    expect(screen.queryByText(/delivery included/)).toBeNull()
+  })
+
+  it('does not claim that delivery estimates are specific to the selected city', async () => {
+    vi.mocked(useSearchStream).mockReturnValue({
+      query: search.query, offers: [bottle], done: true, error: null,
+      sources: [{ id: 'drinkas', name: 'Drinkas', status: 'ok', count: 1, cached: false }],
+    })
+    renderSearch()
+    await userEvent.selectOptions(screen.getAllByRole('combobox', { name: 'My city' })[0], 'Klaipėda')
+
+    expect(screen.getByText(/delivery fees are estimates; confirm at checkout/)).toBeTruthy()
+    expect(screen.queryByText(/delivery fees are estimates for Vilnius/)).toBeNull()
   })
 })

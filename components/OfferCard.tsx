@@ -32,15 +32,16 @@ export function pickupPlace(l: PickupLocation): string {
 
 const feeText = (fee: number) => (fee === 0 ? 'free' : formatEur(fee))
 
-export function shippingLabel(o: RankedOffer): string {
+export function shippingLabel(o: RankedOffer, includeShipping = false): string {
   if (o.fulfilment === 'store') return 'in store'
   if (o.fulfilment === 'pickup') {
     const fee = getStore(o.storeId).shipping.pickup?.fee ?? 0
-    return `${feeText(fee)} pickup`
+    return `${feeText(fee)} pickup${includeShipping && fee > 0 ? ' included' : ''}`
   }
   if (o.shipping === 0) return 'free delivery'
-  if (o.shippingEstimated) return `+ ~${formatEur(o.shipping)} delivery (est.)`
-  return `+ ${formatEur(o.shipping)} delivery`
+  const fee = `${o.shippingEstimated ? '~' : ''}${formatEur(o.shipping)}`
+  const label = includeShipping ? `${fee} delivery included` : `+ ${fee} delivery`
+  return `${label}${o.shippingEstimated ? ' (est.)' : ''}`
 }
 
 const fulfilmentIcon = (o: RankedOffer) => (o.fulfilment === 'store' ? '🏪' : o.fulfilment === 'pickup' ? '🏬' : '🚚')
@@ -75,12 +76,12 @@ function TitleWords({ title, onHideWord }: { title: string; onHideWord?: (word: 
   )
 }
 
-export function FulfilmentBadges({ offer: o }: { offer: RankedOffer }) {
+export function FulfilmentBadges({ offer: o, includeShipping = false }: { offer: RankedOffer; includeShipping?: boolean }) {
   const pickupFee = getStore(o.storeId).shipping.pickup?.fee ?? 0
   return (
     <>
       <Badge tone={o.fulfilment === 'pickup' ? 'green' : 'gray'}>
-        {fulfilmentIcon(o)} {shippingLabel(o)}
+        {fulfilmentIcon(o)} {shippingLabel(o, includeShipping)}
       </Badge>
       {o.fulfilment === 'pickup' && o.deliveryCost > 0 && (
         <Badge>or 🚚 +{formatEur(o.deliveryCost)} delivery</Badge>
@@ -163,7 +164,11 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, onDi
               <span className="text-lg font-semibold text-gray-900">{formatEur(bottleTotal)}</span>
               <span className="font-sans text-gray-600"> / {formatVolume(o.volumeL, o.packCount)}</span>
             </span>
-            {o.regularPrice != null && <span className="ml-1.5 line-through text-gray-400">{formatEur(o.regularPrice)}</span>}
+            {o.regularPrice != null && (
+              <span className="ml-1.5 line-through text-gray-400">
+                {formatEur(o.regularPrice + (options.includeShipping ? o.shipping : 0))}
+              </span>
+            )}
           </div>
         </div>
 
@@ -172,12 +177,23 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, onDi
         </div>
 
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
-          <FulfilmentBadges offer={o} />
+          <FulfilmentBadges offer={o} includeShipping={options.includeShipping} />
           {o.discountPct != null && <Badge tone="red">−{o.discountPct}%</Badge>}
           {o.freeShippingFrom != null && o.shipping > 0 && (
             <Badge tone="amber">free delivery from {formatEur(o.freeShippingFrom)}</Badge>
           )}
           {o.belowMinOrder != null && <Badge tone="amber">min. order {formatEur(o.belowMinOrder)}</Badge>}
+          {o.url && (
+            <a
+              href={o.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`View offer for ${o.title} at ${o.storeName} (opens in a new tab)`}
+              className="ml-auto shrink-0 py-1 text-xs font-semibold text-indigo-600 hover:underline"
+            >
+              View offer ↗
+            </a>
+          )}
         </div>
       </div>
     </article>

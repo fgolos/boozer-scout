@@ -16,6 +16,7 @@ source in parallel, streams results back as they arrive and tells you where it's
 - **Best picks** — a "Best value" hero card plus "Cheapest bottle" (full-size) at a glance; €/L heat bars on
   every offer. Cards pair the prominent €/L comparison with a clearly readable bottle or pack price and
   its volume; chips focus on fulfilment, discounts and order conditions rather than repeating product details.
+  A "View offer" link opens the retailer listing in a new tab when a listing URL is available.
 - **Name matching** — every normalized name token must occur as a whole token in the offer title,
   in any order, ignoring case and accents. No partial-name fallback or automatic variant-keyword list.
   Translations are not inferred: `Koskenkorva Vodka` excludes `Degtinė KOSKENKORVA`; use `Koskenkorva`
@@ -28,6 +29,8 @@ source in parallel, streams results back as they arrive and tells you where it's
   appear after matching rules and remain saved until explicitly restored.
   Restore removes your exclusion; search and selected size filters still apply.
 - **Comparison controls** — size chips, €/litre or €/bottle, and toggle delivery costs on or off.
+  With delivery enabled, both prices include the applicable delivery or local pickup fee; fulfilment chips
+  identify included delivery fees rather than suggesting another charge. In-store prices stay unchanged.
 - **Pickup aware** — set your city (📍, default Vilnius, remembered). Where a shop has a click & collect point in
   your city (e.g. IKI, Maxima/Barbora, Baltic XL, Rimi, Bottlery, Amber Drinks) the free pickup is used for ranking;
   pickup elsewhere is shown ("free pickup only in Kaunas") but not counted. Where there is no pickup point in your

@@ -60,7 +60,7 @@ export default function StoresPage() {
                 {s.shipping.notes && <p className="mt-2 text-xs text-gray-400">{s.shipping.notes}</p>}
                 {s.shipping.source && (
                   <a href={s.shipping.source} target="_blank" rel="noopener noreferrer" className="text-xs text-indigo-500 hover:underline">
-                    source ↗
+                    Delivery terms ↗
                   </a>
                 )}
               </article>
@@ -72,16 +72,15 @@ export default function StoresPage() {
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-400">Data sources searched</h2>
           <ul className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100 shadow-sm text-sm">
             {SOURCES.map((s) => (
-              <li key={s.id} className="px-4 py-2 flex justify-between">
-                <span>{s.name}</span>
-                <span className="text-gray-400 font-mono text-xs">{s.id}</span>
+              <li key={s.id} className="px-4 py-2">
+                {s.name}
               </li>
             ))}
           </ul>
           <p className="text-xs text-gray-400">
             Pricelio aggregates the big chains (Maxima/Barbora, Iki, Intermarket, Promo Cash&amp;Carry…) including in-store
-            prices. Results are cached for 12 h (set <code>CACHE_TTL_HOURS</code> to change). Pricelio and Bottlery are
-            routed through a residential proxy to get past a Cloudflare rule that blocks cloud IPs.
+            prices. Prices may be cached for up to 12 hours. Use “Refresh prices” on the search page to check again.
+            Confirm current prices, availability and delivery terms with the retailer before buying.
           </p>
         </section>
       </main>

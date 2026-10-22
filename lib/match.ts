@@ -17,7 +17,7 @@ export type MatchResult = {
 // Words that usually signal a different product than the plain spirit the user asked for.
 const VARIANT_STEMS = [
   'spritz', 'mini', 'nealkohol', 'non alcoholic', 'alcohol free', 'zero', '0%', 'kokteil', 'cocktail',
-  'skardin', 'sirup', 'syrup', 'saldain', 'sokolad', 'ledai', 'rtd', 'mix', 'soda', 'flavour', 'flavor',
+  'skardin', 'sirup', 'syrup', 'saldain', 'sokolad', 'ledai', 'rtd', 'mix', 'soda',
   'mojito',
 ]
 

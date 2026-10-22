@@ -41,6 +41,27 @@ describe('matchOffer', () => {
     })
   })
 
+  it.each([
+    ['Koskenkorva ESPRESSO Flavoured Liqueur 21% Vol. 0,5l', 0.5],
+    ['Koskenkorva GINGER Flavoured Liqueur 21% Vol. 0,5l', 0.5],
+    ['Koskenkorva Vodka BLUEBERRY JUNIPER Flavoured 37,5% Vol. 1l', 1],
+    ['Koskenkorva Vodka SAUNA BARREL Flavoured 37,5% Vol. 1l', 1],
+    ['Koskenkorva Vodka LEMON LIME YARROW Flavoured 37,5% Vol. 1l', 1],
+    ['Koskenkorva Vodka LINGONBERRY SPRUCE Flavoured 37,5% Vol. 1l', 1],
+  ])('keeps the observed flavoured offer in main matches: %s', (title, volumeL) => {
+    expect(matchOffer(parseQuery('Koskenkorva'), title, volumeL)).toEqual({ score: 1, kind: 'exact' })
+  })
+
+  it('does not set aside either spelling of flavored, but still applies size and variant rules', () => {
+    expect(matchOffer(parseQuery('Koskenkorva'), 'Koskenkorva Flavored Vodka 1L', 1)?.kind).toBe('exact')
+    expect(matchOffer(parseQuery('Koskenkorva 1L'), 'Koskenkorva Flavoured Liqueur 0.5L', 0.5)).toMatchObject({
+      kind: 'related', reason: 'different size',
+    })
+    expect(matchOffer(parseQuery('Koskenkorva'), 'Koskenkorva Flavoured Mojito 0.5L', 0.5)).toMatchObject({
+      kind: 'related', reason: 'variant (mojito)',
+    })
+  })
+
   it('does not flag a variant the user asked for', () => {
     expect(matchOffer(parseQuery('Campari Spritz'), 'Campari Spritz 0,175 l', 0.175)?.kind).toBe('exact')
   })

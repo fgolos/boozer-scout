@@ -7,7 +7,7 @@ type Props = {
 
 export default function PageHeader({ title, action }: Props) {
   return (
-    <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-3 shadow-sm">
+    <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-2 py-2 shadow-sm">
       <div className="max-w-2xl mx-auto flex items-center justify-between relative">
         <Link href="/" className="flex items-center gap-1.5 font-bold text-lg text-indigo-600 hover:text-indigo-700 shrink-0">
           <span>🔎</span>

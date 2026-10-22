@@ -10,8 +10,13 @@ import ResultsToolbar from '@/components/ResultsToolbar'
 import SearchBox from '@/components/SearchBox'
 import SourceStatusBar from '@/components/SourceStatusBar'
 import { recordBest, recordSearch, removeEntry, togglePin } from '@/lib/history'
+import { dismiss, dismissedId, restore } from '@/lib/dismissed'
+import { hideKeyword, keywordId, matchesHiddenKeyword, unhideKeyword } from '@/lib/hiddenKeywords'
 import { parseQuery } from '@/lib/match'
+import { normalizeText } from '@/lib/normalize'
 import { DEFAULT_RANK_OPTIONS, rankOffers, type RankOptions } from '@/lib/scoring'
+import { useDismissed } from '@/lib/useDismissed'
+import { useHiddenKeywords } from '@/lib/useHiddenKeywords'
 import { useHistory } from '@/lib/useHistory'
 import { usePrefs } from '@/lib/usePrefs'
 import { useSearchStream } from '@/lib/useSearchStream'
@@ -39,11 +44,48 @@ export default function SearchApp() {
   }
   const [showAll, setShowAll] = useState(false)
   const state = useSearchStream(query, nonce)
+  const [dismissed, updateDismissed] = useDismissed()
+  const [keywords, updateKeywords] = useHiddenKeywords()
+  const [undo, setUndo] = useState<{ kind: 'item' | 'keyword'; id: string; label: string } | null>(null)
+
+  const dismissedIds = useMemo(() => new Set(dismissed.map((d) => d.id)), [dismissed])
+  const visibleOffers = useMemo(
+    () =>
+      state.offers.filter(
+        (o) => !dismissedIds.has(dismissedId(query, o.storeId, o.title)) && !matchesHiddenKeyword(keywords, query, o.title),
+      ),
+    [state.offers, dismissedIds, keywords, query],
+  )
+  // "Manage hidden" only ever lists (and un-hides) items/keywords from this exact search, since both
+  // are scoped per-query — hiding a flavour while searching "Koskenkorva" shouldn't surface
+  // in, say, a later "Strawberry" search.
+  const dismissedHere = useMemo(
+    () => dismissed.filter((d) => normalizeText(d.query) === normalizeText(query)),
+    [dismissed, query],
+  )
+  const keywordsHere = useMemo(
+    () => keywords.filter((k) => normalizeText(k.query) === normalizeText(query)),
+    [keywords, query],
+  )
 
   const ranked = useMemo(
-    () => rankOffers(state.offers, parseQuery(query || ' '), options),
-    [state.offers, query, options],
+    () => rankOffers(visibleOffers, parseQuery(query || ' '), options),
+    [visibleOffers, query, options],
   )
+
+  const handleDismiss = (o: { storeId: string; storeName: string; title: string }) => {
+    updateDismissed((list) => dismiss(list, query, o.storeId, o.storeName, o.title))
+    const id = dismissedId(query, o.storeId, o.title)
+    setUndo({ kind: 'item', id, label: `“${o.title}” from ${o.storeName}` })
+    window.setTimeout(() => setUndo((cur) => (cur?.id === id ? null : cur)), 5000)
+  }
+
+  const handleHideWord = (word: string) => {
+    updateKeywords((list) => hideKeyword(list, query, word))
+    const id = keywordId(query, word)
+    setUndo({ kind: 'keyword', id, label: `all “${word}” results` })
+    window.setTimeout(() => setUndo((cur) => (cur?.id === id ? null : cur)), 5000)
+  }
 
   const runSearch = (q: string) => {
     setOptions((o) => ({ ...o, sizeFilter: [] }))
@@ -79,9 +121,9 @@ export default function SearchApp() {
   const loading = !state.done
 
   return (
-    <main className="max-w-2xl mx-auto px-4 pt-5 pb-16 space-y-5">
+    <main className="max-w-2xl mx-auto px-2 pt-2 pb-2 space-y-2">
       {!query && (
-        <div className="text-center pt-6 pb-2">
+        <div className="text-center">
           <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">
             Where is it <span className="text-indigo-600">cheapest</span>?
           </h1>
@@ -91,7 +133,52 @@ export default function SearchApp() {
         </div>
       )}
 
-      <SearchBox key={query} initialValue={query} history={history} busy={loading} onSearch={runSearch} />
+      <div className={query ? 'space-y-2' : undefined}>
+        <SearchBox key={query} initialValue={query} history={history} busy={loading} onSearch={runSearch} />
+
+        {query && (
+          <>
+            <SourceStatusBar sources={state.sources} />
+            {state.error && <ErrorAlert message={state.error} />}
+
+            {ranked.exact.length === 0 && loading && (
+              <div className="space-y-3" aria-label="Loading">
+                <div className="skeleton h-40 rounded-2xl" />
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="skeleton h-20 rounded-xl" />
+                ))}
+              </div>
+            )}
+
+            {ranked.exact.length > 0 && (
+              <section className="space-y-2">
+                <ResultsToolbar count={ranked.exact.length} sizes={ranked.sizes} options={options} onChange={setOptions} />
+                {visible.map((o, i) => (
+                  <OfferCard
+                    key={o.key}
+                    offer={o}
+                    rank={i + 1}
+                    options={options}
+                    range={ranked.perLRange}
+                    barMax={barMax}
+                    onDismiss={handleDismiss}
+                    onHideWord={handleHideWord}
+                  />
+                ))}
+                {!showAll && ranked.exact.length > PAGE && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAll(true)}
+                    className="w-full text-center text-sm text-indigo-600 hover:underline"
+                  >
+                    Show all {ranked.exact.length}
+                  </button>
+                )}
+              </section>
+            )}
+          </>
+        )}
+      </div>
 
       {!query && (
         <>
@@ -118,36 +205,6 @@ export default function SearchApp() {
 
       {query && (
         <>
-          <SourceStatusBar sources={state.sources} />
-          {state.error && <ErrorAlert message={state.error} />}
-
-          {ranked.exact.length === 0 && loading && (
-            <div className="space-y-3" aria-label="Loading">
-              <div className="skeleton h-40 rounded-2xl" />
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="skeleton h-20 rounded-xl" />
-              ))}
-            </div>
-          )}
-
-          {ranked.exact.length > 0 && (
-            <section className="space-y-2">
-              <ResultsToolbar count={ranked.exact.length} sizes={ranked.sizes} options={options} onChange={setOptions} />
-              {visible.map((o, i) => (
-                <OfferCard key={o.key} offer={o} rank={i + 1} options={options} range={ranked.perLRange} barMax={barMax} />
-              ))}
-              {!showAll && ranked.exact.length > PAGE && (
-                <button
-                  type="button"
-                  onClick={() => setShowAll(true)}
-                  className="w-full py-2 text-sm text-indigo-600 hover:underline"
-                >
-                  Show all {ranked.exact.length}
-                </button>
-              )}
-            </section>
-          )}
-
           {state.done && ranked.exact.length === 0 && (
             <EmptyState
               icon="🤷"
@@ -168,9 +225,55 @@ export default function SearchApp() {
               </summary>
               <div className="mt-2 space-y-2">
                 {ranked.related.map((o) => (
-                  <OfferCard key={o.key} offer={o} options={options} range={ranked.perLRange} barMax={barMax} muted />
+                  <OfferCard
+                    key={o.key}
+                    offer={o}
+                    options={options}
+                    range={ranked.perLRange}
+                    barMax={barMax}
+                    muted
+                    onDismiss={handleDismiss}
+                    onHideWord={handleHideWord}
+                  />
                 ))}
               </div>
+            </details>
+          )}
+
+          {(dismissedHere.length > 0 || keywordsHere.length > 0) && (
+            <details className="group text-xs text-gray-400">
+              <summary className="cursor-pointer list-none hover:text-gray-600">
+                <span className="inline-block transition group-open:rotate-90">▸</span>{' '}
+                {dismissedHere.length + keywordsHere.length} hidden · manage
+              </summary>
+              <ul className="mt-2 space-y-1">
+                {keywordsHere.map((k) => (
+                  <li key={k.id} className="flex items-center justify-between gap-2">
+                    <span className="truncate">Keyword · &ldquo;{k.keyword}&rdquo;</span>
+                    <button
+                      type="button"
+                      onClick={() => updateKeywords((list) => unhideKeyword(list, k.id))}
+                      className="shrink-0 text-indigo-600 hover:underline"
+                    >
+                      Restore
+                    </button>
+                  </li>
+                ))}
+                {dismissedHere.map((d) => (
+                  <li key={d.id} className="flex items-center justify-between gap-2">
+                    <span className="truncate">
+                      {d.storeName} · {d.title}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateDismissed((list) => restore(list, d.id))}
+                      className="shrink-0 text-indigo-600 hover:underline"
+                    >
+                      Restore
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </details>
           )}
 
@@ -186,6 +289,25 @@ export default function SearchApp() {
             </footer>
           )}
         </>
+      )}
+
+      {undo && (
+        <div className="fixed inset-x-0 bottom-4 flex justify-center z-50 pointer-events-none">
+          <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-gray-900 text-white text-xs px-4 py-2 shadow-lg">
+            <span>Hid {undo.label}</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (undo.kind === 'item') updateDismissed((list) => restore(list, undo.id))
+                else updateKeywords((list) => unhideKeyword(list, undo.id))
+                setUndo(null)
+              }}
+              className="font-semibold text-indigo-300 hover:text-indigo-200"
+            >
+              Undo
+            </button>
+          </div>
+        </div>
       )}
     </main>
   )

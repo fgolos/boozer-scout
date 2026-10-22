@@ -11,7 +11,7 @@ export default function StoresPage() {
   return (
     <div className="min-h-screen">
       <PageHeader title="Stores" />
-      <main className="max-w-2xl mx-auto px-4 pt-5 pb-16 space-y-5">
+      <main className="max-w-2xl mx-auto px-2 pt-5 pb-16 space-y-5">
         <section className="space-y-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-400">Delivery terms used for ranking</h2>
           <div className="grid gap-3 sm:grid-cols-2">

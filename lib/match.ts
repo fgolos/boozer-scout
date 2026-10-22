@@ -18,6 +18,7 @@ export type MatchResult = {
 const VARIANT_STEMS = [
   'spritz', 'mini', 'nealkohol', 'non alcoholic', 'alcohol free', 'zero', '0%', 'kokteil', 'cocktail',
   'skardin', 'sirup', 'syrup', 'saldain', 'sokolad', 'ledai', 'rtd', 'mix', 'soda', 'flavour', 'flavor',
+  'mojito',
 ]
 
 const SIZE_PATTERN = /(\d+\s*[x×*]\s*)?\d+(?:[.,]\d+)?\s*(ml|cl|dl|ltr|litr|l)(?![a-ząčęėįšųūž])(\s*[x×*]\s*\d+)?/gi

@@ -34,6 +34,13 @@ describe('matchOffer', () => {
     expect(matchOffer(campari, 'Campari Soda 10% Vol. 5x0,098l', 0.098, 5)).toMatchObject({ kind: 'related' })
   })
 
+  it('flags mixed-drink variants (e.g. mojito) as related, not exact', () => {
+    expect(matchOffer(parseQuery('Koskenkorva'), 'KOSKENKORVA MOJITO LIME&MINT, 15%, 0,5 l', 0.5)).toMatchObject({
+      kind: 'related',
+      reason: 'variant (mojito)',
+    })
+  })
+
   it('does not flag a variant the user asked for', () => {
     expect(matchOffer(parseQuery('Campari Spritz'), 'Campari Spritz 0,175 l', 0.175)?.kind).toBe('exact')
   })

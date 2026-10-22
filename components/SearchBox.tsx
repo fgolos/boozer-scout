@@ -16,7 +16,8 @@ export default function SearchBox({ initialValue, history, busy, onSearch }: Pro
   const [active, setActive] = useState(-1)
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
-  const suggestions = open && value.trim() ? suggest(history, value) : []
+  const matches = value.trim() ? suggest(history, value) : []
+  const suggestions = open ? matches : []
 
   const submit = (q: string) => {
     const trimmed = q.trim()
@@ -56,17 +57,18 @@ export default function SearchBox({ initialValue, history, busy, onSearch }: Pro
             setOpen(true)
             setActive(-1)
           }}
-          onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 120)}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') {
               e.preventDefault()
-              setActive((i) => Math.min(i + 1, suggestions.length - 1))
+              setOpen(true)
+              setActive((i) => Math.min((open ? i : -1) + 1, matches.length - 1))
             } else if (e.key === 'ArrowUp') {
               e.preventDefault()
               setActive((i) => Math.max(i - 1, -1))
             } else if (e.key === 'Escape') {
               setOpen(false)
+              setActive(-1)
             }
           }}
         />

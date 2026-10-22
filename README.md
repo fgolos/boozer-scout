@@ -40,6 +40,7 @@ source in parallel, streams results back as they arrive and tells you where it's
 - **In-store first** — physical-store prices from grocery chains and other sources rank before delivery listings;
   online alternatives remain available below them. Rimi's in-store Pricelio prices are included alongside its online listings.
 - **Search history** — recent and ⭐ pinned searches with the last best price; suggestions while typing.
+  Suggestions open only when editing or pressing ArrowDown, not when focusing an unchanged query or opening results.
   The search field's clear button works on desktop and mobile, keeps the input focused and leaves current results
   visible until another search is submitted.
 - **Caching** — results are cached per source for 12 h (prices don't change often); "Refresh prices" bypasses it.

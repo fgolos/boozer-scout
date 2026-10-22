@@ -11,6 +11,55 @@ const history: HistoryEntry[] = [
 afterEach(cleanup)
 
 describe('SearchBox', () => {
+  it('keeps suggestions closed on autofocus and when refocusing an unchanged recent search', async () => {
+    const user = userEvent.setup()
+    const recent = [
+      { ...history[0], query: 'Koskenkorva' },
+      { ...history[1], query: 'Koskenkorva Vodka' },
+    ]
+    render(<SearchBox initialValue="Koskenkorva" history={recent} busy={false} onSearch={() => {}} />)
+    const input = screen.getByRole('combobox')
+
+    expect(document.activeElement).toBe(input)
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await user.tab()
+    await user.click(input)
+    expect(screen.queryByRole('listbox')).toBeNull()
+
+    await user.keyboard('{Backspace}')
+    expect(screen.getByRole('option', { name: /Koskenkorva Vodka/ })).toBeTruthy()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('opens suggestions with ArrowDown and keeps them closed after submitting and refocusing', async () => {
+    const user = userEvent.setup()
+    const onSearch = vi.fn()
+    render(<SearchBox initialValue="cam" history={history} busy={false} onSearch={onSearch} />)
+    const input = screen.getByRole('combobox')
+
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('option', { name: /Campari/ }).getAttribute('aria-selected')).toBe('true')
+    await user.keyboard('{Enter}')
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith('Campari')
+    expect(screen.queryByRole('listbox')).toBeNull()
+    await user.tab()
+    await user.click(input)
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('closes suggestions on outside focus and does not reopen them merely on focus', async () => {
+    const user = userEvent.setup()
+    render(<SearchBox initialValue="" history={history} busy={false} onSearch={() => {}} />)
+    const input = screen.getByRole('combobox')
+    await user.type(input, 'cam')
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    await user.click(document.body)
+    await vi.waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+    await user.click(input)
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
   it('clears text without submitting and keeps the input focused for a replacement search', async () => {
     const user = userEvent.setup()
     const onSearch = vi.fn()

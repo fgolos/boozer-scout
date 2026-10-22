@@ -15,7 +15,6 @@ export default function PageHeader({ title, action }: Props) {
         </Link>
         {title && <h1 className="font-bold text-lg absolute left-1/2 -translate-x-1/2">{title}</h1>}
         <nav className="flex items-center gap-4 text-sm">
-          <Link href="/" className="text-gray-500 hover:text-indigo-600">Search</Link>
           <Link href="/stores" className="text-gray-500 hover:text-indigo-600">Stores</Link>
           {action}
         </nav>

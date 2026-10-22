@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import SearchApp from '@/components/SearchApp'
 import { dismiss, DISMISSED_KEY } from '@/lib/dismissed'
 import { hideKeyword, HIDDEN_KEYWORDS_KEY } from '@/lib/hiddenKeywords'
+import { HISTORY_KEY, recordSearch, togglePin } from '@/lib/history'
 import type { Offer } from '@/lib/types'
 import { useSearchStream } from '@/lib/useSearchStream'
 
@@ -399,12 +400,30 @@ describe('Offer fulfilment badges', () => {
 })
 
 describe('Shopping copy', () => {
-  it('describes delivery as optional on the home page', () => {
+  it('removes recent and pinned searches without opening them', async () => {
+    search.query = ''
+    const history = togglePin(recordSearch(recordSearch([], 'Campari'), 'Lillet'), 'Campari')
+    window.localStorage.setItem(HISTORY_KEY, JSON.stringify(history))
+    renderSearch()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove "Campari" from recent and pinned searches' }))
+    expect(screen.queryByRole('button', { name: 'Remove "Campari" from recent and pinned searches' })).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem(HISTORY_KEY)!).map((entry: { query: string }) => entry.query))
+      .toEqual(['Lillet'])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove "Lillet" from recent and pinned searches' }))
+    expect(screen.queryByRole('heading', { name: 'Recent & pinned' })).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem(HISTORY_KEY)!)).toEqual([])
+    expect(screen.getByRole('combobox', { name: 'Product name' }).getAttribute('value')).toBe('')
+  })
+
+  it('keeps the home page focused on search without introductory copy', () => {
     search.query = ''
     renderSearch()
 
-    expect(screen.getByText(/Include delivery costs when you need them/)).toBeTruthy()
-    expect(screen.queryByText(/delivery included/)).toBeNull()
+    expect(screen.getByRole('combobox', { name: 'Product name' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    expect(screen.queryByText(/Compare prices per litre/)).toBeNull()
   })
 
   it('does not claim that delivery estimates are specific to the selected city', async () => {

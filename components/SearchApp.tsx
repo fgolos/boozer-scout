@@ -146,17 +146,6 @@ export default function SearchApp() {
 
   return (
     <main className="max-w-2xl mx-auto px-2 pt-2 pb-2 space-y-2">
-      {!query && (
-        <div className="text-center">
-          <h1 className="text-3xl font-extrabold tracking-tight text-gray-900">
-            Where is it <span className="text-indigo-600">cheapest</span>?
-          </h1>
-          <p className="mt-2 text-sm text-gray-500">
-            Compare prices per litre across Lithuanian shops & chains. Include delivery costs when you need them.
-          </p>
-        </div>
-      )}
-
       <div className={query ? 'space-y-2' : undefined}>
         <SearchBox key={query} initialValue={query} history={history} busy={loading} onSearch={runSearch} />
 

@@ -41,7 +41,8 @@ export default function RecentSearches({ history, onSelect, onTogglePin, onRemov
               type="button"
               onClick={() => onRemove(e.query)}
               title="Remove"
-              className="text-gray-300 hover:text-red-500 text-sm opacity-0 group-hover:opacity-100 focus:opacity-100"
+              aria-label={`Remove "${e.query}" from recent and pinned searches`}
+              className="shrink-0 flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 text-sm"
             >
               ✕
             </button>

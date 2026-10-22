@@ -72,6 +72,11 @@ export default function SearchApp() {
     [visibleOffers, query, options],
   )
 
+  const getHideWordCount = (word: string) => {
+    const rule = hideKeyword([], query, word)
+    return ranked.exact.filter((offer) => matchesHiddenKeyword(rule, query, offer.title)).length
+  }
+
   const sortedKeywords = useMemo(() => {
     if (keywordsHere.length === 0) return []
     const candidates = rankOffers(
@@ -182,6 +187,7 @@ export default function SearchApp() {
                     barMax={barMax}
                     onDismiss={handleDismiss}
                     onHideWord={handleHideWord}
+                    getHideWordCount={getHideWordCount}
                   />
                 ))}
                 {!showAll && ranked.exact.length > PAGE && (

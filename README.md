@@ -23,6 +23,7 @@ source in parallel, streams results back as they arrive and tells you where it's
   for a broader search. Sizes in queries are stripped before searching and do not restrict results.
   All matching sizes, including minis, stay in the main list; use size chips to narrow them explicitly.
 - **Hide unwanted results** — hide a store's result with ×, or click a title word to hide matching titles.
+  Hover over a title word to preview how many current results it will hide, including results beyond "Show all".
   These browser-saved, per-search exclusions appear in **Hidden results**, always visible when exclusions exist.
   Each keyword shows how many current offers it hides after matching, deduplication and size filtering,
   excluding individually hidden items. Counts update as results arrive. Rules with no current matches

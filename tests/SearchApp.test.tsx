@@ -61,6 +61,60 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Hidden results', () => {
+  it('previews the actual hide count with normalized substring matching and updates after hiding', async () => {
+    stream([
+      { ...bottle, title: 'Campari Rosé', price: 20 },
+      { ...bottle, title: 'Campari ROSEMARY', price: 21 },
+      { ...bottle, title: 'Campari Bitter', price: 22 },
+    ])
+    renderSearch()
+
+    const word = screen.getByRole('button', { name: 'Rosé' })
+    expect(word.title).toBe('Hide 2 results containing "Rosé" in this search')
+    expect(screen.getAllByRole('button', { name: 'Campari' })[0].title)
+      .toBe('Hide 3 results containing "Campari" in this search')
+    await userEvent.click(word)
+
+    expect(screen.getByRole('button', { name: 'Campari' }).title)
+      .toBe('Hide 1 result containing "Campari" in this search')
+    expect(screen.getAllByRole('button', { name: 'Hide this result' })).toHaveLength(1)
+  })
+
+  it('counts only matched, deduplicated, non-hidden results within the selected sizes', async () => {
+    seedHidden()
+    stream([
+      bottle,
+      { ...bottle, sourceId: 'pricelio' },
+      spritz,
+      { ...bottle, title: 'Campari Soda', price: 21 },
+      { ...bottle, title: 'Other Bitter', price: 22 },
+      { ...bottle, title: 'Campari Bitter 0.7L', volumeL: 0.7, price: 15 },
+    ])
+    renderSearch()
+
+    expect(screen.getAllByRole('button', { name: 'Campari' })[0].title)
+      .toBe('Hide 2 results containing "Campari" in this search')
+    await userEvent.click(within(screen.getByRole('group', { name: 'Size' })).getByRole('button', { name: '1 L' }))
+    expect(screen.getByRole('button', { name: 'Campari' }).title)
+      .toBe('Hide 1 result containing "Campari" in this search')
+  })
+
+  it('includes results beyond the initial page and updates as more offers arrive', () => {
+    const offers = Array.from({ length: 17 }, (_, i) => ({
+      ...bottle, title: `Campari Bitter ${i}`, price: 20 + i,
+    }))
+    stream(offers)
+    const { rerender } = renderSearch()
+
+    expect(screen.getAllByRole('button', { name: 'Hide this result' })).toHaveLength(15)
+    expect(screen.getAllByRole('button', { name: 'Campari' })[0].title)
+      .toBe('Hide 17 results containing "Campari" in this search')
+    stream([...offers, { ...bottle, title: 'Campari New', price: 50 }])
+    rerender(<SearchApp />)
+    expect(screen.getAllByRole('button', { name: 'Campari' })[0].title)
+      .toBe('Hide 18 results containing "Campari" in this search')
+  })
+
   it('always shows saved exclusions under one heading while minis remain in the main list', () => {
     seedHidden()
     stream([bottle, spritz, { ...spritz, title: 'Campari Mini 0.05L', volumeL: 0.05, price: 2 }])

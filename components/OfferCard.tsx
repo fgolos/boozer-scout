@@ -11,6 +11,7 @@ type Props = {
   barMax: number | null
   onDismiss?: (offer: RankedOffer) => void
   onHideWord?: (word: string) => void
+  getHideWordCount: (word: string) => number
 }
 
 export function Badge({ children, tone = 'gray' }: { children: React.ReactNode; tone?: 'gray' | 'green' | 'amber' | 'red' | 'indigo' }) {
@@ -53,18 +54,19 @@ function Thumbnail({ imageUrl }: { imageUrl: string | null }) {
 }
 
 /** Renders a title with each word individually, plainly clickable to hide all results whose title contains that word. */
-function TitleWords({ title, onHideWord }: { title: string; onHideWord?: (word: string) => void }) {
+function TitleWords({ title, onHideWord, getHideWordCount }: { title: string } & Pick<Props, 'onHideWord' | 'getHideWordCount'>) {
   if (!onHideWord) return <>{title}</>
   return (
     <>
       {title.split(/(\s+)/).map((token, i) => {
         const keyword = token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
         if (!keyword) return token
+        const count = getHideWordCount(keyword)
         return (
           <span
             key={i}
             role="button"
-            title={`Hide all "${keyword}" results in this search`}
+            title={`Hide ${count} ${count === 1 ? 'result' : 'results'} containing "${keyword}" in this search`}
             onClick={() => onHideWord(keyword)}
             className="rounded hover:bg-red-50 hover:text-red-700 cursor-pointer"
           >
@@ -96,7 +98,7 @@ export function FulfilmentBadges({ offer: o, includeShipping = false }: { offer:
   )
 }
 
-export default function OfferCard({ offer: o, rank, options, range, barMax, onDismiss, onHideWord }: Props) {
+export default function OfferCard({ offer: o, rank, options, range, barMax, onDismiss, onHideWord, getHideWordCount }: Props) {
   // Keep the headline €/L and bottle total on the same side of the delivery-cost toggle.
   const perL = options.includeShipping ? o.effectivePerL : o.shelfPerL
   const bottleTotal = options.includeShipping ? o.effectiveTotal : o.price
@@ -136,7 +138,7 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, onDi
               <div className="text-xs font-semibold text-indigo-600">{o.storeName}</div>
             )}
             <div className="text-sm font-medium text-gray-900 line-clamp-2">
-              <TitleWords title={o.title} onHideWord={onHideWord} />
+              <TitleWords title={o.title} onHideWord={onHideWord} getHideWordCount={getHideWordCount} />
             </div>
           </div>
           {!o.inStock && <Badge tone="red">out of stock</Badge>}

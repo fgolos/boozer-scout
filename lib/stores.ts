@@ -183,6 +183,37 @@ export const STORES: Record<string, StoreInfo> = {
       source: 'https://www.amberdrinks.lt/terms-and-conditions/',
     },
   },
+  prike: {
+    id: 'prike',
+    name: 'Prike',
+    homepage: 'https://prikeshop.lt',
+    searchUrl: (q) => `https://prikeshop.lt/?s=${enc(q)}&post_type=product`,
+    channels: ['online'],
+    shipping: {
+      deliveryFee: 5,
+      freeOver: 60,
+      minOrder: null,
+      notes:
+        'Venipak courier LT-wide, business days 10:00–17:00 (18:00–20:00 slot in major cities). No pickup point listed. ' +
+        'Wine-focused: one of the biggest Baltic premium beverage distributors, with a dedicated wine catalogue.',
+      source: 'https://prikeshop.lt/lt/prekiu-pristatymas-2/',
+    },
+  },
+  winemaker: {
+    id: 'winemaker',
+    name: 'Wine Maker',
+    homepage: 'https://winemaker.lt',
+    searchUrl: (q) => `https://winemaker.lt/?s=${enc(q)}&post_type=product`,
+    channels: ['online', 'offline'],
+    shipping: {
+      deliveryFee: 5,
+      freeOver: 60,
+      minOrder: null,
+      pickup: { fee: 0, minOrder: null, locations: [{ city: 'Vilnius', address: 'Jeronimo Ralio g. 6' }] },
+      notes: 'Courier LT-wide (not Curonian Spit), 1–3 business days. Free pickup at the Vilnius shop. Wine-focused gourmet shop.',
+      source: 'https://winemaker.lt/mokejimai-ir-pristatymas/',
+    },
+  },
   // Not scraped directly — its own Cloudflare rule returns 403 (same pattern as Bottlery), and prices are
   // only visible to logged-in accounts anyway. Pricelio covers it, but only for non-alcoholic items (soda,
   // tonic water); confirmed it never returns alcohol for this chain (checked 25 common spirit brands).

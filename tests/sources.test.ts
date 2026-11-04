@@ -5,6 +5,7 @@ import { parseBalticXl } from '@/lib/sources/balticxl'
 import { parseDrinkas } from '@/lib/sources/drinkas'
 import { parseGerimas } from '@/lib/sources/gerimas'
 import { parsePricelio } from '@/lib/sources/pricelio'
+import { parsePrike } from '@/lib/sources/prike'
 import { parseRimi } from '@/lib/sources/rimi'
 import { absoluteUrl } from '@/lib/sources/http'
 import { parseWoo } from '@/lib/sources/woocommerce'
@@ -22,6 +23,34 @@ describe('source parsers (saved fixtures)', () => {
 
   it('woocommerce (bottlery)', () => {
     expect(parseWoo(json('bottlery.json'), 'bottlery')[0]).toMatchObject({ title: 'CAMPARI', price: 29.99, volumeL: 1 })
+  })
+
+  it('woocommerce (winemaker)', () => {
+    const offers = parseWoo(json('winemaker.json'), 'winemaker')
+    expect(offers.find((o) => o.title.includes('Chianti'))).toMatchObject({
+      price: 24.95,
+      volumeL: 0.75,
+      inStock: true,
+      storeName: 'Wine Maker',
+    })
+    expect(offers.find((o) => o.title.includes('Chianti'))?.url).toBe('https://winemaker.lt/tenuta-di-nozzole-chianti-classico-docg-075l/')
+  })
+
+  it('woocommerce (prike) reads size/abv from attributes when the title has neither, and decodes entities', () => {
+    const offers = parsePrike(json('prike.json'))
+    expect(offers.find((o) => o.title.startsWith('Maori Bay'))).toMatchObject({ price: 9.99, volumeL: 0.75, abv: 12.5 })
+    expect(offers.find((o) => o.title === 'B&G White 0% alcohol free wine')).toMatchObject({
+      price: 6.99,
+      regularPrice: 8.99,
+      volumeL: 0.75,
+      abv: 0,
+    })
+  })
+
+  it('woocommerce (prike) prefers a title-stated size over the Size attribute, and skips non-bottle measurements', () => {
+    const offers = parsePrike(json('prike.json'))
+    expect(offers.find((o) => o.title.includes('FRENCH BLOOM'))).toMatchObject({ volumeL: 0.375, inStock: false })
+    expect(offers.find((o) => o.title.includes('carafe'))).toMatchObject({ volumeL: null })
   })
 
   it('shopify suggest (gerimas)', () => {

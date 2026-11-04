@@ -4,7 +4,7 @@ import { getStore } from '../stores'
 import type { Offer } from '../types'
 import { fetchJson, type SourceAdapter } from './http'
 
-type WooProduct = {
+export type WooProduct = {
   name: string
   permalink: string
   images?: { src: string }[]
@@ -13,7 +13,7 @@ type WooProduct = {
   attributes?: { name: string; terms: { name: string }[] }[]
 }
 
-const decode = (s: string) => cheerio.load(`<p>${s}</p>`)('p').text().trim()
+export const decode = (s: string) => cheerio.load(`<p>${s}</p>`)('p').text().trim()
 
 export function parseWoo(products: WooProduct[], storeId: string): Offer[] {
   const store = getStore(storeId)
@@ -76,3 +76,5 @@ export function createWooAdapter(storeId: string, baseUrl: string, viaProxy = fa
 export const anereta = createWooAdapter('anereta', 'https://www.anereta.lt')
 // Bottlery's Cloudflare rule blocks cloud/datacenter IPs; route it through a residential proxy (see lib/sources/http.ts).
 export const bottlery = createWooAdapter('bottlery', 'https://bottlery.eu', true)
+// Wine-focused shop (Wine Maker, Vilnius); titles already carry the bottle size, e.g. "... 0,75l".
+export const winemaker = createWooAdapter('winemaker', 'https://winemaker.lt')

@@ -9,7 +9,7 @@ source in parallel, streams results back as they arrive and tells you where it's
 
 ## Features
 
-- **One search, many stores** — 7 sources queried in parallel, results stream in live with per-source status.
+- **One search, many stores** — 10 sources queried in parallel, results stream in live with per-source status.
 - **Fair comparison** — normalises bottle sizes and multipacks, ranks in-store prices first and keeps
   online alternatives visible; optionally compare €/L or €/bottle with delivery included, and see
   free-delivery order thresholds (not the amount left to add), minimum orders and small-basket fees.
@@ -59,6 +59,8 @@ source in parallel, streams results back as they arrive and tells you where it's
 | [Bottlery](https://bottlery.eu) | Bottlery | WooCommerce Store API |
 | [Baltic XL](https://www.balticxl.lt) | Baltic XL | HTML search page |
 | [Amber Drinks](https://www.amberdrinks.lt) | Amber Drinks | Magento HTML search page |
+| [Prike](https://prikeshop.lt) | Prike | WooCommerce Store API |
+| [Wine Maker](https://winemaker.lt) | Wine Maker | WooCommerce Store API |
 
 \* whatever chains Pricelio happens to cover for a given product. Promo Cash&Carry (epromo.lt) is one of
 them, but **only for non-alcoholic items** (tonic, soda) — confirmed it never returns alcohol for this
@@ -67,6 +69,12 @@ chain even though epromo.lt does stock spirits; see the "revisit later" list bel
 Delivery fees used for ranking are on the in-app **Stores** page (`lib/stores.ts`, with source links).
 They assume a Vilnius courier delivery; when a store's fee is unknown a typical €4.99 is assumed and
 labelled "est.".
+
+**Wine:** search works the same way for wine as for spirits — match a specific name (producer, grape variety,
+region), not a generic word like "wine"; store-side search for bare category words is unreliable (e.g. Baltic
+XL and Amber Drinks, which stock little wine, don't surface anything for "vynas" even though they do for
+e.g. "sauvignon blanc"). Prike and Wine Maker add dedicated, wine-heavy catalogues on top of the supermarkets
+(via Pricelio) and the existing liquor shops, all of which already carry mainstream wine.
 
 **Not covered (yet):** Barbora directly (bot-protected; its prices do arrive via Pricelio, see above),
 Vynoteka (internal API hangs), Krepza and KurPigiausia (client-rendered), Norfa and Lidl directly (no public

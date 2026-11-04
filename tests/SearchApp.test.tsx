@@ -5,7 +5,7 @@ import { dismiss, DISMISSED_KEY } from '@/lib/dismissed'
 import { hideKeyword, HIDDEN_KEYWORDS_KEY } from '@/lib/hiddenKeywords'
 import { HISTORY_KEY, recordSearch, togglePin } from '@/lib/history'
 import type { Offer } from '@/lib/types'
-import { useSearchStream } from '@/lib/useSearchStream'
+import { useSearchStream, type SourceState } from '@/lib/useSearchStream'
 
 const search = vi.hoisted(() => ({ query: 'Campari' }))
 
@@ -34,9 +34,9 @@ const bottle: Offer = {
 }
 const spritz: Offer = { ...bottle, title: 'Campari Spritz 0.175L', volumeL: 0.175, price: 3 }
 
-function stream(offers: Offer[]) {
+function stream(offers: Offer[], sources: SourceState[] = []) {
   vi.mocked(useSearchStream).mockReturnValue({
-    query: search.query, sources: [], offers, done: true, error: null,
+    query: search.query, sources, offers, done: true, error: null,
   })
 }
 
@@ -481,5 +481,93 @@ describe('Shopping copy', () => {
 
     expect(screen.getByText(/delivery fees are estimates; confirm at checkout/)).toBeTruthy()
     expect(screen.queryByText(/delivery fees are estimates for Vilnius/)).toBeNull()
+  })
+})
+
+describe('Store filter', () => {
+  const src = (id: string, name: string, count: number): SourceState => ({ id, name, status: 'ok', count, cached: false })
+  const sources = [src('drinkas', 'Drinkas', 2), src('rimi', 'Rimi', 1), src('gerimas', 'Gėrimas.lt', 0)]
+  const rimiBottle: Offer = {
+    ...bottle, storeId: 'rimi', storeName: 'Rimi', sourceId: 'rimi',
+    title: 'Campari Bitter 0.7L', volumeL: 0.7, price: 15,
+  }
+  const openFilter = async () => {
+    await userEvent.click(screen.getByRole('button', { name: /click for details/ }))
+    return screen.getByRole('group', { name: 'Store filter' })
+  }
+
+  it('toggles individual stores and keeps empty sources non-interactive', async () => {
+    stream([bottle, spritz, rimiBottle], sources)
+    renderSearch()
+    expect(screen.getAllByRole('button', { name: 'Hide this result' })).toHaveLength(3)
+
+    const filter = await openFilter()
+    expect(within(filter).queryByRole('button', { name: /Gėrimas/ })).toBeNull()
+    expect(within(filter).getByText(/Gėrimas/)).toBeTruthy()
+
+    const drinkas = within(filter).getByRole('button', { name: /Drinkas/ })
+    expect(drinkas.getAttribute('aria-pressed')).toBe('true')
+    await userEvent.click(drinkas)
+    expect(drinkas.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getAllByRole('button', { name: 'Hide this result' })).toHaveLength(1)
+
+    await userEvent.click(drinkas)
+    expect(drinkas.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getAllByRole('button', { name: 'Hide this result' })).toHaveLength(3)
+  })
+
+  it('shows how many offers actually match the query, not a store\'s raw (often noisy) search-hit count', async () => {
+    // A source can report many raw hits from its own loose/fuzzy search engine while none of
+    // them actually contain the query text — the chip must reflect the latter, not the former.
+    const noisySource = src('gerimas', 'Gėrimas.lt', 45)
+    stream(
+      [bottle, { ...bottle, storeId: 'gerimas', storeName: 'Gėrimas.lt', sourceId: 'gerimas', title: 'Completely unrelated item' }],
+      [src('drinkas', 'Drinkas', 1), noisySource],
+    )
+    renderSearch()
+    const filter = await openFilter()
+
+    // Gėrimas.lt had 45 raw hits from its own search but zero that match the query text,
+    // so it must render greyed-out/non-interactive like a genuinely empty source — and with
+    // no count shown at all, since a bare "0" would add nothing the gray color doesn't already say.
+    expect(within(filter).queryByRole('button', { name: /Gėrimas/ })).toBeNull()
+    expect(within(filter).getByText('Gėrimas.lt').closest('li')?.textContent).toBe('Gėrimas.lt')
+    expect(screen.getAllByRole('button', { name: 'Hide this result' })).toHaveLength(1)
+  })
+
+  it('switches all stores off and on via the All chip', async () => {
+    stream([bottle, spritz, rimiBottle], sources)
+    renderSearch()
+
+    const filter = await openFilter()
+    const all = within(filter).getByRole('button', { name: 'All' })
+    expect(all.getAttribute('aria-pressed')).toBe('true')
+
+    await userEvent.click(all)
+    expect(screen.queryByRole('button', { name: 'Hide this result' })).toBeNull()
+    expect(screen.getByText(/Some stores are switched off in the filter above/)).toBeTruthy()
+
+    await userEvent.click(all)
+    expect(all.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getAllByRole('button', { name: 'Hide this result' })).toHaveLength(3)
+  })
+
+  it('re-enables one disabled store with the All chip and resets the filter on a new search', async () => {
+    stream([bottle, spritz, rimiBottle], sources)
+    const { rerender } = renderSearch()
+
+    const filter = await openFilter()
+    await userEvent.click(within(filter).getByRole('button', { name: /Rimi/ }))
+    expect(screen.getAllByRole('button', { name: 'Hide this result' })).toHaveLength(2)
+    await userEvent.click(within(filter).getByRole('button', { name: 'All' }))
+    expect(screen.getAllByRole('button', { name: 'Hide this result' })).toHaveLength(3)
+
+    await userEvent.click(within(filter).getByRole('button', { name: /Drinkas/ }))
+    expect(screen.getAllByRole('button', { name: 'Hide this result' })).toHaveLength(1)
+
+    search.query = 'Aperol'
+    stream([{ ...bottle, title: 'Aperol 1L' }, { ...rimiBottle, title: 'Aperol 0.7L' }], sources)
+    rerender(<SearchApp />)
+    expect(screen.getAllByRole('button', { name: 'Hide this result' })).toHaveLength(2)
   })
 })

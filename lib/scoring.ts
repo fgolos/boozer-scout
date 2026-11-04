@@ -1,5 +1,6 @@
 import type { MatchResult, ParsedQuery } from './match'
 import { matchOffer } from './match'
+import { normalizeText } from './normalize'
 import { getStore } from './stores'
 import type { Offer, PickupLocation } from './types'
 
@@ -141,7 +142,9 @@ export function compareOffers(a: RankedOffer, b: RankedOffer, opts: RankOptions)
 export function dedupeOffers(offers: Offer[]): Offer[] {
   const seen = new Map<string, Offer>()
   for (const o of offers) {
-    const key = `${o.storeId}|${o.channel}|${o.volumeL}|${o.price}`
+    // Title must match too — otherwise two different products that happen to share a store,
+    // channel, size, and price (e.g. two wines both priced €16.95) get wrongly collapsed into one.
+    const key = `${o.storeId}|${o.channel}|${o.volumeL}|${o.price}|${normalizeText(o.title)}`
     if (!seen.has(key)) seen.set(key, o)
   }
   return [...seen.values()]

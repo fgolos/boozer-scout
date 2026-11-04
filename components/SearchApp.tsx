@@ -46,15 +46,43 @@ export default function SearchApp() {
   const [dismissed, updateDismissed] = useDismissed()
   const [keywords, updateKeywords] = useHiddenKeywords()
   const [undo, setUndo] = useState<{ kind: 'item' | 'keyword'; id: string; label: string } | null>(null)
+  // Per-search store filter: sources switched off in the status bar. Resets on every new query.
+  const [disabledSources, setDisabledSources] = useState<ReadonlySet<string>>(new Set())
+  const [filterQuery, setFilterQuery] = useState(query)
+  if (filterQuery !== query) {
+    setFilterQuery(query)
+    setDisabledSources(new Set())
+  }
 
   const dismissedIds = useMemo(() => new Set(dismissed.map((d) => d.id)), [dismissed])
+  const activeOffers = useMemo(
+    () => (disabledSources.size === 0 ? state.offers : state.offers.filter((o) => !disabledSources.has(o.sourceId))),
+    [state.offers, disabledSources],
+  )
   const visibleOffers = useMemo(
+    () =>
+      activeOffers.filter(
+        (o) => !dismissedIds.has(dismissedId(query, o.storeId, o.title)) && !matchesHiddenKeyword(keywords, query, o.title),
+      ),
+    [activeOffers, dismissedIds, keywords, query],
+  )
+  // Per-source match counts for the store filter chips — computed independent of disabledSources
+  // so a toggled-off store still shows how many *matching* offers it would contribute if re-enabled,
+  // rather than the store's own raw search-engine hit count (which is often far larger/noisier).
+  const matchableOffers = useMemo(
     () =>
       state.offers.filter(
         (o) => !dismissedIds.has(dismissedId(query, o.storeId, o.title)) && !matchesHiddenKeyword(keywords, query, o.title),
       ),
     [state.offers, dismissedIds, keywords, query],
   )
+  const matchedCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const offer of rankOffers(matchableOffers, parseQuery(query || ' '), options).exact) {
+      counts.set(offer.sourceId, (counts.get(offer.sourceId) ?? 0) + 1)
+    }
+    return counts
+  }, [matchableOffers, query, options])
   // Hidden results only lists (and restores) items/keywords from this exact search, since both
   // are scoped per-query — hiding a flavour while searching "Koskenkorva" shouldn't surface
   // in, say, a later "Strawberry" search.
@@ -80,7 +108,7 @@ export default function SearchApp() {
   const sortedKeywords = useMemo(() => {
     if (keywordsHere.length === 0) return []
     const candidates = rankOffers(
-      state.offers.filter((o) => !dismissedIds.has(dismissedId(query, o.storeId, o.title))),
+      activeOffers.filter((o) => !dismissedIds.has(dismissedId(query, o.storeId, o.title))),
       parseQuery(query || ' '),
       options,
     )
@@ -95,7 +123,7 @@ export default function SearchApp() {
     return keywordsHere
       .map((keyword) => ({ ...keyword, count: counts.get(keyword.id) ?? 0 }))
       .sort((a, b) => Number(a.count === 0) - Number(b.count === 0))
-  }, [state.offers, dismissedIds, query, options, keywordsHere])
+  }, [activeOffers, dismissedIds, query, options, keywordsHere])
 
   const handleDismiss = (o: { storeId: string; storeName: string; title: string }) => {
     updateDismissed((list) => dismiss(list, query, o.storeId, o.storeName, o.title))
@@ -151,7 +179,12 @@ export default function SearchApp() {
 
         {query && (
           <>
-            <SourceStatusBar sources={state.sources} />
+            <SourceStatusBar
+              sources={state.sources}
+              disabled={disabledSources}
+              onDisabledChange={setDisabledSources}
+              matchedCounts={matchedCounts}
+            />
             {state.error && <ErrorAlert message={state.error} />}
 
             {ranked.exact.length === 0 && loading && (
@@ -210,9 +243,11 @@ export default function SearchApp() {
               icon="🤷"
               title="No matching offers"
               description={
-                dismissedHere.length > 0 || keywordsHere.length > 0
-                  ? 'You have hidden items or keywords for this search. Review them in Hidden results below.'
-                  : 'Try a shorter or differently spelled product name.'
+                disabledSources.size > 0
+                  ? 'Some stores are switched off in the filter above — turn them back on to see their offers.'
+                  : dismissedHere.length > 0 || keywordsHere.length > 0
+                    ? 'You have hidden items or keywords for this search. Review them in Hidden results below.'
+                    : 'Try a shorter or differently spelled product name.'
               }
             />
           )}

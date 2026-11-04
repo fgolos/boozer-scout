@@ -232,6 +232,14 @@ describe('rankOffers', () => {
     const dupes = [offer({}), offer({ sourceId: 'pricelio' })]
     expect(rankOffers(dupes, q, DEFAULT_RANK_OPTIONS).exact).toHaveLength(1)
   })
+
+  it('keeps distinct products that coincidentally share a store, size, and price', () => {
+    const query = parseQuery('Misty Cove')
+    const sauvignon = offer({ title: 'MISTY COVE Marlborough Sauvignon Blanc 0.75l', price: 16.95, volumeL: 0.75 })
+    const pinotGris = offer({ title: 'MISTY COVE Marlborough Pinot Gris 0.75l', price: 16.95, volumeL: 0.75 })
+    const result = rankOffers([sauvignon, pinotGris], query, DEFAULT_RANK_OPTIONS)
+    expect(result.exact.map((o) => o.title)).toEqual([sauvignon.title, pinotGris.title])
+  })
 })
 
 describe('priceHeat', () => {

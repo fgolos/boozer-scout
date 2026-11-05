@@ -218,7 +218,9 @@ export default function BasketApp() {
                     key={item.id}
                     className="flex items-center gap-1.5 bg-white rounded-full border border-gray-200 pl-3 pr-1.5 py-1 text-sm shadow-sm"
                   >
-                    <span>{item.query}</span>
+                    <a href={`/?q=${encodeURIComponent(item.query)}`} className="text-gray-700 hover:text-indigo-600 hover:underline">
+                      {item.query}
+                    </a>
                     {canExpand ? (
                       <button
                         type="button"
@@ -300,4 +302,3 @@ export default function BasketApp() {
     </main>
   )
 }
-

@@ -1,6 +1,10 @@
 export type BasketListItem = {
   id: string
   query: string
+  /** Unset or null means any bottle size. */
+  volumeL?: number | null
+  /** Number of bottles (or packs for multipack offers); absent means one for older baskets. */
+  quantity?: number
 }
 
 export const BASKET_KEY = 'boozer-scout:basket'
@@ -24,7 +28,11 @@ export function loadBasket(): BasketListItem[] {
   if (typeof window === 'undefined') return []
   try {
     const parsed = JSON.parse(window.localStorage.getItem(BASKET_KEY) ?? '[]')
-    return Array.isArray(parsed) ? parsed.filter((i): i is BasketListItem => typeof i?.id === 'string' && typeof i?.query === 'string') : []
+    return Array.isArray(parsed) ? parsed.filter((i): i is BasketListItem =>
+      typeof i?.id === 'string' && typeof i?.query === 'string' &&
+      (i.volumeL == null || (typeof i.volumeL === 'number' && Number.isFinite(i.volumeL) && i.volumeL > 0)) &&
+      (i.quantity === undefined || (Number.isSafeInteger(i.quantity) && i.quantity >= 1)),
+    ) : []
   } catch {
     return []
   }

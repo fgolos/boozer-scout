@@ -21,7 +21,7 @@ const offer = (o: Partial<Offer>): Offer => ({
 })
 
 describe('matchCandidates', () => {
-  it('keeps the cheapest in-stock matching offer per store', () => {
+  it('keeps the best shelf price per litre per store rather than the cheapest bottle', () => {
     const result = matchCandidates('Campari', [
       offer({ storeId: 'drinkas', title: 'Campari Bitter 1l', price: 23.99 }),
       offer({ storeId: 'drinkas', title: 'Campari Bitter 0.7l', price: 18.99, volumeL: 0.7 }),
@@ -30,9 +30,57 @@ describe('matchCandidates', () => {
       offer({ storeId: 'rimi', title: 'Campari 1l', price: 15, inStock: false }), // out of stock
     ])
     expect(result.candidates.map((c) => [c.storeId, c.price])).toEqual([
-      ['drinkas', 18.99],
+      ['drinkas', 23.99],
       ['gerimas', 24.99],
     ])
+  })
+
+  it('filters by selected size before choosing a store candidate and retains all available sizes', () => {
+    const offers = [
+      offer({ title: 'Amaro Averna 1L', price: 30.39 }),
+      offer({ title: 'Amaro Averna 700ml', price: 23.99, volumeL: 0.7 }),
+      offer({ title: 'Amaro Averna 2L', price: 40, volumeL: 2, inStock: false }),
+      offer({ title: 'Campari 3L', volumeL: 3 }),
+    ]
+    expect(matchCandidates('Amaro Averna', offers).candidates[0]).toMatchObject({ price: 30.39, volumeL: 1, pricePerL: 30.39 })
+    const selected = matchCandidates('Amaro Averna', offers, 0.7)
+    expect(selected.sizes).toEqual([0.7, 1])
+    expect(selected.candidates).toHaveLength(1)
+    expect(selected.candidates[0]).toMatchObject({ volumeL: 0.7, price: 23.99 })
+    expect(matchCandidates('Amaro Averna', offers, 1).candidates[0].volumeL).toBe(1)
+    expect(matchCandidates('Amaro Averna', offers, 2).candidates).toEqual([])
+  })
+
+  it('uses total pack volume for unit price and lower purchase price to break ties', () => {
+    const result = matchCandidates('Campari', [
+      offer({ title: 'Campari 1L', price: 25 }),
+      offer({ title: 'Campari 6x700ml', volumeL: 0.7, packCount: 6, price: 84 }),
+      offer({ title: 'Campari 2L', volumeL: 2, price: 40 }),
+    ])
+    expect(result.candidates[0]).toMatchObject({ volumeL: 2, price: 40, packCount: 1, pricePerL: 20 })
+    const pack = matchCandidates('Campari', [
+      offer({ price: 25 }),
+      offer({ title: 'Campari 6x700ml', volumeL: 0.7, packCount: 6, price: 84 }),
+    ])
+    expect(pack.candidates[0].packCount).toBe(6)
+    expect(pack.candidates[0].pricePerL).toBeCloseTo(20)
+    expect(optimizeBasket([pack], null)[0].allocations[0].items[0].packCount).toBe(6)
+    const tied = matchCandidates('Campari', [
+      offer({ price: 20 }),
+      offer({ title: 'Campari 500ml', volumeL: 0.5, price: 10 }),
+    ])
+    expect(tied.candidates[0]).toMatchObject({ price: 10, pricePerL: 20 })
+  })
+
+  it('prefers known unit prices and uses unknown-volume offers only when size is unrestricted', () => {
+    const offers = [
+      offer({ title: 'Campari unknown', volumeL: null, price: 1 }),
+      offer({ price: 25 }),
+      offer({ storeId: 'gerimas', title: 'Campari unknown', volumeL: null, price: 10 }),
+      offer({ storeId: 'gerimas', title: 'Campari other unknown', volumeL: null, price: 9 }),
+    ]
+    expect(matchCandidates('Campari', offers).candidates.map((c) => c.price)).toEqual([25, 9])
+    expect(matchCandidates('Campari', offers, 1).candidates.map((c) => c.price)).toEqual([25])
   })
 
   it('keeps online and offline offers from the same chain as separate candidates', () => {
@@ -76,6 +124,77 @@ describe('storeFee', () => {
 })
 
 describe('optimizeBasket', () => {
+  it('keeps the large-basket fallback focused on checkout cost rather than unit-price ordering', () => {
+    const items = Array.from({ length: 18 }, (_, index) => {
+      const query = `Campari ${index}`
+      return matchCandidates(query, [
+        offer({ title: query, price: 20, channel: 'offline' }),
+        offer({ storeId: 'gerimas', title: query, price: 12, volumeL: 0.5, channel: 'offline' }),
+      ])
+    })
+    const [plan] = optimizeBasket(items, 'Vilnius')
+    expect(plan.total).toBe(216)
+    expect(plan.storeCount).toBe(1)
+    expect(plan.allocations[0].storeId).toBe('gerimas')
+  })
+
+  it('keeps the entire requested quantity at one store and applies minimum orders to the line total', () => {
+    const offers = [
+      offer({ title: 'Amaro Averna 1L', price: 30.39 }),
+      offer({ storeId: 'balticxl', title: 'Amaro Averna 1L', price: 29.99 }),
+    ]
+    const [single] = optimizeBasket([matchCandidates('Amaro Averna', offers, 1)], 'Vilnius')
+    expect(single.allocations[0].storeId).toBe('drinkas')
+    const [double] = optimizeBasket([matchCandidates('Amaro Averna', offers, 1, 2)], 'Vilnius')
+    expect(double.storeCount).toBe(1)
+    expect(double.total).toBe(59.98)
+    expect(double.allocations[0]).toMatchObject({
+      storeId: 'balticxl', subtotal: 59.98, fee: 0,
+      items: [{ quantity: 2, price: 29.99, lineTotal: 59.98 }],
+    })
+  })
+
+  it('uses quantities for free-delivery thresholds and charges delivery only once per store', () => {
+    const offers = [offer({ title: 'Amaro Averna 1L', price: 30.39 })]
+    const [below] = optimizeBasket([matchCandidates('Amaro Averna', offers, 1, 9)], 'Vilnius')
+    expect(below.allocations[0]).toMatchObject({ subtotal: 273.51, fee: 4.99 })
+    expect(below.total).toBe(278.5)
+    const [above] = optimizeBasket([matchCandidates('Amaro Averna', offers, 1, 10)], 'Vilnius')
+    expect(above.allocations[0]).toMatchObject({ subtotal: 303.9, fee: 0 })
+    expect(above.total).toBe(303.9)
+  })
+
+  it('multiplies complete multipacks and offline lines without delivery charges', () => {
+    const packs = matchCandidates('Campari', [
+      offer({ storeId: 'maxima', channel: 'offline', packCount: 6, volumeL: 0.7, price: 84 }),
+    ], 0.7, 2)
+    const [plan] = optimizeBasket([packs], 'Vilnius')
+    expect(plan.total).toBe(168)
+    expect(plan.allocations[0]).toMatchObject({
+      fee: 0, items: [{ price: 84, packCount: 6, quantity: 2, lineTotal: 168 }],
+    })
+    expect(packs.candidates[0].pricePerL).toBeCloseTo(20)
+  })
+
+  it('minimises checkout total across stores after selecting their best unit-price offers', () => {
+    const candidates = matchCandidates('Amaro Averna', [
+      offer({ title: 'Amaro Averna 1L', price: 30.39 }),
+      offer({ title: 'Amaro Averna 700ml', volumeL: 0.7, price: 23.99 }),
+      offer({ storeId: 'gerimas', title: 'Amaro Averna 700ml', volumeL: 0.7, price: 24 }),
+      offer({ storeId: 'balticxl', title: 'Amaro Averna 1L', price: 29.99 }),
+    ])
+    expect(candidates.candidates.map((c) => c.price)).toEqual([29.99, 30.39, 24])
+    const [plan] = optimizeBasket([candidates], 'Vilnius')
+    expect(plan.total).toBe(28.99)
+    expect(plan.allocations[0].storeId).toBe('gerimas')
+    const selected = matchCandidates('Amaro Averna', [
+      offer({ title: 'Amaro Averna 1L', price: 30.39 }),
+      offer({ title: 'Amaro Averna 700ml', volumeL: 0.7, price: 23.99 }),
+      offer({ storeId: 'balticxl', title: 'Amaro Averna 1L', price: 29.99 }),
+    ], 1)
+    expect(optimizeBasket([selected], 'Vilnius')[0].total).toBe(35.38)
+  })
+
   const items = (): BasketItemCandidates[] => [
     matchCandidates('Amaro Nonino', [offer({ storeId: 'drinkas', title: 'Amaro Nonino Quintessentia', price: 37.35 })]),
     matchCandidates('Giffard Banane', [

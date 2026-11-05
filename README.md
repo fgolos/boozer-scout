@@ -49,7 +49,17 @@ source in parallel, streams results back as they arrive and tells you where it's
   split across stores. Honors each store's free-delivery threshold, minimum order and click & collect, and treats
   a chain's online and in-store (shelf) prices as separate options. Shows the cheapest split plus a fewer-parcels
   alternative when it costs little extra, every known store and price per bottle (not just the chosen one), and
-  direct links to each product/store. The basket persists across visits, like search history.
+  direct links to each product/store. Each item's options let you select an exact bottle size; **Any size**
+  selects the best shelf €/L offer per store/channel (using the full volume for multipacks), with lower
+  purchase price breaking ties. Known volumes rank ahead of unknown volumes; unknown-volume offers remain
+  available under Any size only. Plans then minimise the total purchase cost including delivery/pickup,
+  not the basket's combined €/L. Unavailable sizes are never silently substituted, and partial plans are
+  labelled explicitly. Each item is a single expandable card with search-style size chips and quantity
+  controls (minimum one). Store offers use a compact table: volume, price (or quantity total), and a
+  prominent €/L column, with product links on store names and units in the headers rather than every row.
+  Quantities count bottles, or complete packs for multipack offers; each line's
+  entire quantity comes from one store/channel. Line totals, minimum orders and delivery thresholds use
+  the requested quantity. The basket, selected sizes and quantities persist across visits, like search history.
 - **Caching** — results are cached per source for 12 h (prices don't change often); "Refresh prices" bypasses it.
 
 ## Data sources

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import CitySelect from '@/components/CitySelect'
+import { filterPill } from '@/components/controls'
 import { Badge, ExternalLinkIcon, fulfilmentIcon } from '@/components/OfferCard'
 import EmptyState from '@/components/EmptyState'
 import ErrorAlert from '@/components/ErrorAlert'
@@ -36,11 +37,13 @@ function ItemLink({ item, homepage, storeName }: { item: BasketLineItem; homepag
   const content = (
     <>
       <span className="truncate">
+        {item.quantity > 1 && <span className="font-medium">{item.quantity} × </span>}
         {item.query}
-        {item.volumeL != null && <span className="text-gray-400"> · {formatVolume(item.volumeL)}</span>}
+        {item.volumeL != null && <span className="text-gray-400"> · {formatVolume(item.volumeL, item.packCount)}</span>}
       </span>
-      <span className="font-mono shrink-0 inline-flex items-center gap-1">
-        {formatEur(item.price)} {destination && <ExternalLinkIcon />}
+      <span className="font-mono shrink-0 flex flex-col items-end">
+        <span className="inline-flex items-center gap-1">{formatEur(item.lineTotal)} {destination && <ExternalLinkIcon />}</span>
+        {item.quantity > 1 && <span className="text-xs text-gray-400">{formatEur(item.price)} each</span>}
       </span>
     </>
   )
@@ -102,35 +105,48 @@ function PlanCard({ plan, label }: { plan: BasketPlan; label: string }) {
 }
 
 /** Every store+channel that carries this item, so switching the chosen allocation isn't a black box. */
-function OtherStores({ candidates }: { candidates: BasketCandidate[] }) {
+function OtherStores({ candidates, quantity }: { candidates: BasketCandidate[]; quantity: number }) {
+  if (candidates.length === 0) return null
   return (
-    <ul className="mt-1.5 space-y-1 text-sm">
-      {candidates.map((c) => {
-        const destination = c.url || c.homepage
-        const content = (
-          <>
-            <span className="truncate">
-              {fulfilmentIcon(c.channel === 'offline' ? 'store' : 'delivery')} {c.storeName}
-              {c.volumeL != null && <span className="text-gray-400"> · {formatVolume(c.volumeL)}</span>}
-            </span>
-            <span className="font-mono shrink-0 inline-flex items-center gap-1">
-              {formatEur(c.price)} {destination && <ExternalLinkIcon />}
-            </span>
-          </>
-        )
-        return (
-          <li key={`${c.storeId}|${c.channel}`}>
-            {destination ? (
-              <a href={destination} target="_blank" rel="noopener noreferrer" className="flex justify-between gap-2 text-gray-600 hover:text-indigo-600">
-                {content}
-              </a>
-            ) : (
-              <div className="flex justify-between gap-2 text-gray-600">{content}</div>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+    <table aria-label="Store offers" className="w-full text-sm text-gray-600">
+      <thead>
+        <tr className="border-b border-gray-100 text-[11px] text-gray-500">
+          <th scope="col" className="pb-1 text-left font-medium">Store</th>
+          <th scope="col" className="pb-1 pl-2 text-right font-medium">Volume</th>
+          <th scope="col" className="pb-1 pl-2 text-right font-medium whitespace-nowrap">{quantity > 1 ? 'Total, €' : 'Price, €'}</th>
+          <th scope="col" className="pb-1 pl-2 text-right font-semibold text-gray-900">€/L</th>
+        </tr>
+      </thead>
+      <tbody>
+        {candidates.map((c) => {
+          const destination = c.url || c.homepage
+          const store = <>{fulfilmentIcon(c.channel === 'offline' ? 'store' : 'delivery')} {c.storeName}</>
+          return (
+            <tr key={`${c.storeId}|${c.channel}`}>
+              <th scope="row" className="py-1 text-left font-normal">
+                {destination ? (
+                  <a href={destination} target="_blank" rel="noopener noreferrer" className="hover:text-indigo-600 hover:underline" title={`Open ${c.storeName} (opens in a new tab)`}>
+                    {store}
+                  </a>
+                ) : store}
+              </th>
+              <td className="py-1 pl-2 text-right text-xs text-gray-500 whitespace-nowrap">
+                {formatVolume(c.volumeL, c.packCount * quantity)}
+              </td>
+              <td
+                className="py-1 pl-2 text-right text-xs font-mono tabular-nums whitespace-nowrap"
+                title={quantity > 1 ? `${quantity} × ${formatEur(c.price)}` : undefined}
+              >
+                {formatEur(Math.round(c.price * quantity * 100) / 100).replace('€', '')}
+              </td>
+              <td className="py-1 pl-2 text-right font-mono tabular-nums font-bold text-gray-900 whitespace-nowrap">
+                {formatEur(c.pricePerL).replace('€', '')}
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
 
@@ -143,7 +159,10 @@ export default function BasketApp() {
   const queries = useMemo(() => items.map((i) => i.query), [items])
   const stream = useBasketStream(queries)
 
-  const candidates = useMemo(() => queries.map((q) => matchCandidates(q, stream[q]?.offers ?? [])), [queries, stream])
+  const candidates = useMemo(
+    () => items.map((item) => matchCandidates(item.query, stream[item.query]?.offers ?? [], item.volumeL, item.quantity)),
+    [items, stream],
+  )
   const candidatesByQuery = useMemo(() => new Map(candidates.map((c) => [c.query, c])), [candidates])
   const plans = useMemo(() => optimizeBasket(candidates, prefs.city), [candidates, prefs.city])
   const missing = useMemo(
@@ -165,6 +184,10 @@ export default function BasketApp() {
 
   const removeItem = (id: string) => updateItems((list) => removeBasketItem(list, id))
   const clearBasket = () => updateItems(() => [])
+  const selectVolume = (id: string, volumeL: number | null) =>
+    updateItems((list) => list.map((item) => item.id === id ? { ...item, volumeL } : item))
+  const changeQuantity = (id: string, delta: number) =>
+    updateItems((list) => list.map((item) => item.id === id ? { ...item, quantity: (item.quantity ?? 1) + delta } : item))
   const toggleExpanded = (query: string) =>
     setExpanded((prev) => {
       const next = new Set(prev)
@@ -175,10 +198,6 @@ export default function BasketApp() {
 
   return (
     <main className="max-w-2xl mx-auto px-2 pt-5 pb-16 space-y-5">
-      <p className="text-sm text-gray-500">
-        Add every bottle you want and we’ll find the cheapest way to buy all of them, splitting across stores where that pays off.
-      </p>
-
       <form
         className="flex items-center gap-2"
         onSubmit={(e) => {
@@ -205,62 +224,106 @@ export default function BasketApp() {
 
       {items.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <ul className="flex flex-wrap gap-2">
-              {items.map((item) => {
-                const s = stream[item.query]
-                const itemCandidates = candidatesByQuery.get(item.query)?.candidates ?? []
-                const found = itemCandidates.length
-                const status = !s || !s.done ? 'searching…' : found > 0 ? `${found} store${found === 1 ? '' : 's'}` : 'not found'
-                const canExpand = found > 1
-                return (
-                  <li
-                    key={item.id}
-                    className="flex items-center gap-1.5 bg-white rounded-full border border-gray-200 pl-3 pr-1.5 py-1 text-sm shadow-sm"
-                  >
-                    <a href={`/?q=${encodeURIComponent(item.query)}`} className="text-gray-700 hover:text-indigo-600 hover:underline">
-                      {item.query}
-                    </a>
-                    {canExpand ? (
+          <div className="flex items-center justify-end gap-2">
+            <CitySelect options={{ ...DEFAULT_RANK_OPTIONS, city: prefs.city }} onChange={(o) => updatePrefs({ city: o.city })} />
+            <button type="button" onClick={clearBasket} className="text-xs text-gray-400 hover:text-red-500">
+              Clear basket
+            </button>
+          </div>
+          <ul className="space-y-2">
+            {items.map((item) => {
+              const s = stream[item.query]
+              const matched = candidatesByQuery.get(item.query)
+              const found = matched?.candidates.length ?? 0
+              const status = !s || !s.done ? 'searching…' : found > 0 ? `${found} store${found === 1 ? '' : 's'}` : 'not found'
+              const isExpanded = expanded.has(item.query)
+              const quantity = item.quantity ?? 1
+              const sizes = [...new Set([...(matched?.sizes ?? []), ...(item.volumeL != null ? [item.volumeL] : [])])].sort((a, b) => a - b)
+              return (
+                <li key={item.id} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                  <div className="flex items-center gap-2 px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleExpanded(item.query)}
+                      aria-label={`Options for ${item.query}`}
+                      aria-expanded={isExpanded}
+                      aria-controls={`options-${item.id}`}
+                      className="flex-1 min-w-0 text-left"
+                    >
+                      <span className="block truncate text-sm font-medium text-gray-700">{item.query}</span>
+                      <span className={`block text-xs ${status === 'not found' ? 'text-red-500' : 'text-gray-400'}`}>
+                        {item.volumeL == null ? 'Any size' : formatVolume(item.volumeL)} · {status} {isExpanded ? '▲' : '▼'}
+                      </span>
+                    </button>
+                    <div role="group" aria-label={`Quantity for ${item.query}`} className="flex shrink-0 items-center rounded-full border border-gray-200 text-sm">
                       <button
                         type="button"
-                        onClick={() => toggleExpanded(item.query)}
-                        aria-expanded={expanded.has(item.query)}
-                        className="text-xs text-gray-400 hover:text-indigo-600 underline decoration-dotted"
+                        aria-label={`Decrease quantity for ${item.query}`}
+                        disabled={quantity <= 1}
+                        onClick={() => changeQuantity(item.id, -1)}
+                        className="h-8 w-8 rounded-full text-gray-500 hover:bg-gray-100 disabled:opacity-30 disabled:hover:bg-transparent"
                       >
-                        {status} {expanded.has(item.query) ? '▲' : '▼'}
+                        −
                       </button>
-                    ) : (
-                      <span className={`text-xs ${status === 'not found' ? 'text-red-500' : 'text-gray-400'}`}>{status}</span>
-                    )}
+                      <output aria-label={`Quantity of ${item.query}`} className="min-w-5 text-center font-mono text-gray-700">{quantity}</output>
+                      <button
+                        type="button"
+                        aria-label={`Increase quantity for ${item.query}`}
+                        disabled={quantity >= Number.MAX_SAFE_INTEGER}
+                        onClick={() => changeQuantity(item.id, 1)}
+                        className="h-8 w-8 rounded-full text-gray-500 hover:bg-gray-100 disabled:opacity-30"
+                      >
+                        +
+                      </button>
+                    </div>
                     <button
                       type="button"
                       aria-label={`Remove ${item.query}`}
                       onClick={() => removeItem(item.id)}
-                      className="flex h-5 w-5 items-center justify-center rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100"
                     >
                       ×
                     </button>
-                  </li>
-                )
-              })}
-            </ul>
-            <div className="flex items-center gap-2 shrink-0">
-              <CitySelect options={{ ...DEFAULT_RANK_OPTIONS, city: prefs.city }} onChange={(o) => updatePrefs({ city: o.city })} />
-              <button type="button" onClick={clearBasket} className="text-xs text-gray-400 hover:text-red-500">
-                Clear basket
-              </button>
-            </div>
-          </div>
-
-          {items
-            .filter((item) => expanded.has(item.query))
-            .map((item) => (
-              <div key={item.id} className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-2.5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">All stores for “{item.query}”</p>
-                <OtherStores candidates={candidatesByQuery.get(item.query)?.candidates ?? []} />
-              </div>
-            ))}
+                  </div>
+                  <div id={`options-${item.id}`} hidden={!isExpanded} className="border-t border-gray-100 px-3 py-2.5 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div role="group" aria-label={`Bottle size for ${item.query}`} className="flex flex-wrap gap-1">
+                        {[null, ...sizes].map((size) => (
+                          <button
+                            key={size ?? 'any'}
+                            type="button"
+                            aria-pressed={(item.volumeL ?? null) === size}
+                            onClick={() => selectVolume(item.id, size)}
+                            className={filterPill((item.volumeL ?? null) === size)}
+                          >
+                            {size == null ? 'Any size' : formatVolume(size)}
+                          </button>
+                        ))}
+                      </div>
+                      <a
+                        href={`/?q=${encodeURIComponent(item.query)}`}
+                        className="inline-flex h-7 shrink-0 items-center gap-1 text-xs text-indigo-600 hover:underline"
+                        aria-label={`Search for ${item.query}`}
+                        title="Search offers"
+                      >
+                        <span className="hidden sm:inline">Search offers</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="h-4 w-4" aria-hidden="true">
+                          <circle cx="10.5" cy="10.5" r="6.5" />
+                          <path d="m16 16 4 4" />
+                        </svg>
+                      </a>
+                    </div>
+                    <OtherStores candidates={matched?.candidates ?? []} quantity={quantity} />
+                    {matched?.candidates.length === 0 && s?.done && (
+                      <p className="text-sm text-amber-700">
+                        {item.volumeL != null ? `No in-stock offers for ${formatVolume(item.volumeL)}. Choose another size or Any size.` : 'No in-stock offers found.'}
+                      </p>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
         </div>
       )}
 
@@ -274,6 +337,7 @@ export default function BasketApp() {
 
           {plans.length > 0 && (
             <section className="space-y-3">
+              {missing.length > 0 && <p className="text-sm text-amber-700">Partial basket: plans exclude unavailable items listed below.</p>}
               {plans.map((plan, i) => (
                 <PlanCard key={i} plan={plan} label={planLabel(plan, i, plans[0])} />
               ))}
@@ -288,12 +352,13 @@ export default function BasketApp() {
             <section className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
               <h3 className="text-sm font-semibold text-amber-800">Not found in any tracked store</h3>
               <ul className="mt-1 text-sm text-amber-700 list-disc list-inside">
-                {missing.map((m) => (
-                  <li key={m.query}>{m.query}</li>
-                ))}
+                {missing.map((m) => {
+                  const volumeL = items.find((item) => item.query === m.query)?.volumeL
+                  return <li key={m.query}>{m.query}{volumeL != null && ` · ${formatVolume(volumeL)}`}</li>
+                })}
               </ul>
               <p className="mt-1 text-xs text-amber-600">
-                Either genuinely not carried locally, or listed under a different name — try a shorter or simpler version of the name.
+                Try another bottle size in the item’s options, or a shorter or simpler name. Selected sizes are never replaced automatically.
               </p>
             </section>
           )}

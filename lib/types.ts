@@ -76,9 +76,12 @@ export type BasketLineItem = {
   query: string
   title: string
   price: number
+  quantity: number
+  lineTotal: number
   url: string | null
   urlKind?: 'product' | 'search' | 'website'
   volumeL: number | null
+  packCount: number
 }
 
 export type BasketStoreAllocation = {

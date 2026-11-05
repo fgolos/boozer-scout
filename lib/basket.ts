@@ -1,5 +1,5 @@
-import { matchOffer, parseQuery } from './match'
-import { dedupeOffers, ESTIMATED_DELIVERY_FEE, pickupIn } from './scoring'
+import { parseQuery } from './match'
+import { DEFAULT_RANK_OPTIONS, ESTIMATED_DELIVERY_FEE, pickupIn, rankOffers, type RankedOffer } from './scoring'
 import { getStore } from './stores'
 import type { BasketPlan, BasketStoreAllocation, Channel, Offer } from './types'
 
@@ -16,26 +16,37 @@ export type BasketCandidate = {
   url: string | null
   urlKind?: 'product' | 'search' | 'website'
   volumeL: number | null
+  packCount: number
+  pricePerL: number | null
 }
 
 export type BasketItemCandidates = {
   query: string
-  /** One entry per store+channel that carries this item in stock, cheapest offer first. */
+  quantity: number
+  /** Available in-stock bottle sizes before applying the item's size selection. */
+  sizes: number[]
+  /** Best shelf price per litre per store+channel, sorted by unit price then purchase price. */
   candidates: BasketCandidate[]
 }
 
 /** Online and offline offers from the same retailer (e.g. Maxima's webshop vs its shelf price) are different fulfilments. */
 const storeKey = (storeId: string, channel: Channel) => `${storeId}|${channel}`
 
-/** Picks the cheapest in-stock, title-matching offer per store+channel for one basket item. */
-export function matchCandidates(query: string, offers: Offer[]): BasketItemCandidates {
-  const q = parseQuery(query)
-  const matched = dedupeOffers(offers.filter((o) => o.inStock && matchOffer(q, o.title)))
-  const byStoreChannel = new Map<string, Offer>()
-  for (const o of matched) {
+/** Picks the best-value in-stock offer per store+channel, respecting an explicit bottle size. */
+export function matchCandidates(query: string, offers: Offer[], volumeL: number | null = null, quantity = 1): BasketItemCandidates {
+  const ranked = rankOffers(offers.filter((o) => o.inStock), parseQuery(query), {
+    ...DEFAULT_RANK_OPTIONS,
+    sizeFilter: volumeL == null ? [] : [volumeL],
+  })
+  const byStoreChannel = new Map<string, RankedOffer>()
+  for (const o of ranked.exact) {
     const key = storeKey(o.storeId, o.channel)
     const prev = byStoreChannel.get(key)
-    if (!prev || o.price < prev.price) byStoreChannel.set(key, o)
+    const unitPrice = o.shelfPerL ?? Infinity
+    const previousUnitPrice = prev?.shelfPerL ?? Infinity
+    if (!prev || unitPrice < previousUnitPrice || (unitPrice === previousUnitPrice && o.price < prev.price)) {
+      byStoreChannel.set(key, o)
+    }
   }
   const candidates = [...byStoreChannel.values()]
     .map((o) => ({
@@ -48,9 +59,11 @@ export function matchCandidates(query: string, offers: Offer[]): BasketItemCandi
       url: o.url,
       urlKind: o.urlKind,
       volumeL: o.volumeL,
+      packCount: o.packCount,
+      pricePerL: o.shelfPerL,
     }))
-    .sort((a, b) => a.price - b.price)
-  return { query, candidates }
+    .sort((a, b) => (a.pricePerL ?? Infinity) - (b.pricePerL ?? Infinity) || a.price - b.price)
+  return { query, quantity, candidates, sizes: ranked.sizes }
 }
 
 export type StoreFee = { fee: number; mode: 'free' | 'pickup' | 'delivery' | 'store' }
@@ -95,6 +108,8 @@ function planFor(items: BasketItemCandidates[], assignment: BasketCandidate[], c
   const byStore = new Map<string, BasketStoreAllocation>()
   for (let i = 0; i < assignment.length; i++) {
     const candidate = assignment[i]
+    const quantity = items[i].quantity
+    const lineTotal = round2(candidate.price * quantity)
     const key = storeKey(candidate.storeId, candidate.channel)
     const entry =
       byStore.get(key) ??
@@ -113,11 +128,14 @@ function planFor(items: BasketItemCandidates[], assignment: BasketCandidate[], c
       query: items[i].query,
       title: candidate.title,
       price: candidate.price,
+      quantity,
+      lineTotal,
       url: candidate.url,
       urlKind: candidate.urlKind,
       volumeL: candidate.volumeL,
+      packCount: candidate.packCount,
     })
-    entry.subtotal = round2(entry.subtotal + candidate.price)
+    entry.subtotal = round2(entry.subtotal + lineTotal)
     byStore.set(key, entry)
   }
 
@@ -155,11 +173,13 @@ function bruteForcePlans(items: BasketItemCandidates[], city: string | null): Ba
 }
 
 /**
- * Heuristic fallback for baskets too large to brute-force: send each item to its own cheapest
+ * Heuristic fallback for baskets too large to brute-force: send each item to its cheapest
  * store, ignoring cross-item delivery consolidation. Used only beyond `MAX_COMBINATIONS`.
  */
 function greedyPlan(items: BasketItemCandidates[], city: string | null): BasketPlan | null {
-  return planFor(items, items.map((i) => i.candidates[0]), city)
+  return planFor(items, items.map((item) => item.candidates.reduce((best, candidate) =>
+    candidate.price < best.price ? candidate : best,
+  )), city)
 }
 
 // 5 items x ~9 stores (x2 channels for chains sold both online and in-store) is still well under
@@ -168,7 +188,8 @@ function greedyPlan(items: BasketItemCandidates[], city: string | null): BasketP
 const MAX_COMBINATIONS = 200_000
 
 /**
- * Finds the cheapest ways to buy one of each findable basket item, splitting across stores to
+ * Finds the cheapest ways to buy the requested quantity of each findable basket item, keeping
+ * each line in one store+channel and splitting different lines across stores to
  * minimise price + delivery/pickup fees. Returns up to three plans: the cheapest overall, the
  * cheapest that uses the fewest stores (if different — fewer parcels for a little more money),
  * and the cheapest single-store plan (if the whole basket is available in one place).

@@ -124,6 +124,7 @@ describe('storeFee', () => {
   it('is always free for offline (walk-in shelf) offers, regardless of the store’s online policy', () => {
     expect(storeFee('maxima', 5, 'Vilnius', 'offline')).toEqual({ fee: 0, mode: 'store' })
     expect(storeFee('balticxl', 5, 'Vilnius', 'offline')).toEqual({ fee: 0, mode: 'store' })
+    expect(storeFee('amberdrinks', 5, 'Vilnius', 'offline')).toEqual({ fee: 0, mode: 'store' })
   })
 
   it('waives the fee once the subtotal clears freeOver', () => {

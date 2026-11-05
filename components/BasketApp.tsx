@@ -29,6 +29,8 @@ const feeLabel = (a: BasketStoreAllocation) => {
   return 'Delivery'
 }
 
+const compareNames = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' })
+
 /** Links to the item's own product/search page when known, falling back to the store's homepage; plain text if neither is known. */
 function ItemLink({ item, homepage, storeName }: { item: BasketLineItem; homepage: string; storeName: string }) {
   const destination = item.url || homepage
@@ -76,7 +78,7 @@ function PlanCard({ plan, label }: { plan: BasketPlan; label: string }) {
         <p className="shrink-0 text-right font-mono tabular-nums text-lg font-bold text-indigo-900">{formatEur(plan.total)}</p>
       </header>
       <div className="divide-y divide-gray-100">
-        {plan.allocations.map((a) => (
+        {[...plan.allocations].sort((a, b) => compareNames(a.storeName, b.storeName)).map((a) => (
           <section key={`${a.storeId}|${a.channel}`} aria-label={`${a.storeName} order`} className="px-4 py-3">
             <div className="flex items-baseline">
               {a.homepage ? (
@@ -88,7 +90,7 @@ function PlanCard({ plan, label }: { plan: BasketPlan; label: string }) {
               )}
             </div>
             <ul className="mt-1 space-y-0.5">
-              {a.items.map((item) => (
+              {[...a.items].sort((a, b) => compareNames(a.query, b.query)).map((item) => (
                 <li key={item.query}>
                   <ItemLink item={item} homepage={a.homepage} storeName={a.storeName} />
                 </li>
@@ -290,7 +292,7 @@ export default function BasketApp() {
       {items.length > 0 && (
         <div className="space-y-2">
           <ul className="space-y-2">
-            {items.map((item) => {
+            {[...items].sort((a, b) => compareNames(a.query, b.query) || a.id.localeCompare(b.id)).map((item) => {
               const s = stream[item.query]
               const matched = candidatesByQuery.get(item.query)
               const allMatched = allCandidatesByQuery.get(item.query)

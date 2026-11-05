@@ -38,7 +38,7 @@ export function parseAmberdrinks(html: string): Offer[] {
       abv: parseAbv(attrsText) ?? parseAbv(title),
       // No reliable out-of-stock marker was found on the listing page; assume in stock.
       inStock: true,
-      channel: 'online',
+      channel: 'offline',
       updatedAt: null,
     })
   })
@@ -48,6 +48,7 @@ export function parseAmberdrinks(html: string): Offer[] {
 export const amberdrinks: SourceAdapter = {
   id: 'amberdrinks',
   name: getStore('amberdrinks').name,
+  cacheVersion: 2,
   async search(query, signal) {
     return parseAmberdrinks(await fetchText(getStore('amberdrinks').searchUrl!(query), signal))
   },

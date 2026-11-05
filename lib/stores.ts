@@ -179,7 +179,9 @@ export const STORES: Record<string, StoreInfo> = {
         minOrder: null,
         locations: [{ city: 'Vilnius', address: 'Metalo g. 2B' }],
       },
-      notes: 'Free pickup at the Vilnius shop. Courier LT-wide; next business day in Vilnius. Skews whisky/vodka/wine/cocktail kits.',
+      notes:
+        'Walk-in purchases are preferred; website-listed prices are assumed to match in-store prices. Free online-order pickup at the Vilnius shop. ' +
+        'Courier LT-wide; next business day in Vilnius. Skews whisky/vodka/wine/cocktail kits.',
       source: 'https://www.amberdrinks.lt/terms-and-conditions/',
     },
   },

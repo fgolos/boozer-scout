@@ -129,6 +129,48 @@ describe('BasketApp', () => {
     expect(within(order).getByText('€55.38').className).toContain('tabular-nums')
   })
 
+  it('sorts basket items, plan stores, and items within each store alphabetically', () => {
+    basket.items = [
+      { id: 'item-1', query: 'Campari', storeId: 'maxima' },
+      { id: 'item-2', query: 'Chinola Pineapple', storeId: 'drinkas' },
+      { id: 'item-3', query: 'Amaro Averna', storeId: 'drinkas' },
+    ]
+    basket.stream = {
+      Campari: {
+        query: 'Campari',
+        offers: [{ ...offer(1, 15), storeId: 'maxima', storeName: 'Maxima / Barbora', title: 'Campari Bitter 1L', channel: 'offline' }],
+        done: true,
+        error: null,
+      },
+      'Chinola Pineapple': {
+        query: 'Chinola Pineapple',
+        offers: [{ ...offer(0.7, 20), title: 'Chinola Pineapple 700ml', channel: 'offline' }],
+        done: true,
+        error: null,
+      },
+      'Amaro Averna': {
+        query: 'Amaro Averna',
+        offers: [{ ...offer(1, 30), title: 'Amaro Averna 1L', channel: 'offline' }],
+        done: true,
+        error: null,
+      },
+    }
+
+    render(<BasketApp />)
+
+    expect(screen.getAllByRole('button', { name: /^Options for/ }).map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Options for Amaro Averna',
+      'Options for Campari',
+      'Options for Chinola Pineapple',
+    ])
+    const orders = screen.getAllByRole('region').filter((region) => region.getAttribute('aria-label')?.endsWith('order'))
+    expect(orders.map((order) => order.getAttribute('aria-label'))).toEqual(['Drinkas order', 'Maxima / Barbora order'])
+    expect(within(orders[0]).getAllByRole('listitem').map((line) => line.textContent)).toEqual([
+      'Amaro Averna · 1 L€30.00',
+      'Chinola Pineapple · 700 ml€20.00',
+    ])
+  })
+
   it.each([
     { storeId: 'gerimas', price: 80, channel: 'online' as const, city: null, label: 'Delivery' },
     { storeId: 'amberdrinks', price: 20, channel: 'online' as const, city: 'Vilnius', label: 'Pickup' },

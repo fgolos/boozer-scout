@@ -103,6 +103,7 @@ describe('source parsers (saved fixtures)', () => {
       volumeL: 0.05,
       abv: 38,
       inStock: true,
+      channel: 'offline',
       url: 'https://www.amberdrinks.lt/tequila-rooster-rojo-blanco-0-8',
     })
     expect(offers.find((o) => o.title === 'Rooster Rojo Ahumado')).toMatchObject({ price: 33.99, volumeL: 0.7, abv: 40 })

@@ -3,6 +3,32 @@
 import { useEffect, useState } from 'react'
 import type { Offer, SearchStreamEvent, SourceResult } from './types'
 
+/** Fetches `/api/search` and invokes `onEvent` for every NDJSON line; shared by single- and multi-query search hooks. */
+export async function streamSearchEvents(
+  query: string,
+  signal: AbortSignal,
+  onEvent: (event: SearchStreamEvent) => void,
+  refresh = false,
+) {
+  const params = new URLSearchParams({ q: query })
+  if (refresh) params.set('refresh', '1')
+  const res = await fetch(`/api/search?${params}`, { signal })
+  if (!res.ok || !res.body) throw new Error(`Search failed (${res.status})`)
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += value
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+    for (const line of lines) {
+      if (!line.trim()) continue
+      onEvent(JSON.parse(line) as SearchStreamEvent)
+    }
+  }
+}
+
 export type SourceState = {
   id: string
   name: string
@@ -51,21 +77,10 @@ export function useSearchStream(query: string, nonce: number): SearchState {
 
     ;(async () => {
       try {
-        const params = new URLSearchParams({ q: query })
-        if (nonce > 0) params.set('refresh', '1')
-        const res = await fetch(`/api/search?${params}`, { signal: controller.signal })
-        if (!res.ok || !res.body) throw new Error(`Search failed (${res.status})`)
-        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
-        let buffer = ''
-        for (;;) {
-          const { value, done } = await reader.read()
-          if (done) break
-          buffer += value
-          const lines = buffer.split('\n')
-          buffer = lines.pop() ?? ''
-          for (const line of lines) {
-            if (!line.trim()) continue
-            const event = JSON.parse(line) as SearchStreamEvent
+        await streamSearchEvents(
+          query,
+          controller.signal,
+          (event) => {
             setState((prev) => {
               if (event.type === 'start') {
                 return { ...prev, sources: event.sources.map((s) => ({ ...s, status: 'pending', count: 0, cached: false })) }
@@ -73,8 +88,9 @@ export function useSearchStream(query: string, nonce: number): SearchState {
               if (event.type === 'source') return applyResult(prev, event)
               return { ...prev, done: true }
             })
-          }
-        }
+          },
+          nonce > 0,
+        )
         setState((prev) => ({ ...prev, done: true }))
       } catch (err) {
         if (controller.signal.aborted) return

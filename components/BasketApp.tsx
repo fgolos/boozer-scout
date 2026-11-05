@@ -1,0 +1,303 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import CitySelect from '@/components/CitySelect'
+import { Badge, ExternalLinkIcon, fulfilmentIcon } from '@/components/OfferCard'
+import EmptyState from '@/components/EmptyState'
+import ErrorAlert from '@/components/ErrorAlert'
+import { matchCandidates, optimizeBasket, type BasketCandidate } from '@/lib/basket'
+import { addBasketItem, removeBasketItem } from '@/lib/basketList'
+import { formatVolume } from '@/lib/normalize'
+import { DEFAULT_RANK_OPTIONS, formatEur } from '@/lib/scoring'
+import { useBasketList } from '@/lib/useBasketList'
+import { useBasketStream } from '@/lib/useBasketStream'
+import { usePrefs } from '@/lib/usePrefs'
+import type { BasketLineItem, BasketPlan, BasketStoreAllocation } from '@/lib/types'
+
+function planLabel(plan: BasketPlan, index: number, cheapest: BasketPlan): string {
+  if (index === 0) return 'Cheapest overall'
+  if (plan.storeCount === 1) return 'Everything in one store'
+  const extra = plan.total - cheapest.total
+  return `Fewer parcels (+${formatEur(extra)})`
+}
+
+const feeLabel = (a: BasketStoreAllocation) => {
+  if (a.feeMode === 'store') return 'in store'
+  if (a.feeMode === 'free') return 'free'
+  if (a.feeMode === 'pickup') return `pickup ${formatEur(a.fee)}`
+  return `delivery ${formatEur(a.fee)}`
+}
+
+/** Links to the item's own product/search page when known, falling back to the store's homepage; plain text if neither is known. */
+function ItemLink({ item, homepage, storeName }: { item: BasketLineItem; homepage: string; storeName: string }) {
+  const destination = item.url || homepage
+  const kind = item.url ? (item.urlKind ?? 'product') : 'website'
+  const label = `Open ${storeName} ${kind === 'product' ? 'product page' : kind === 'search' ? 'search results' : 'website'} (opens in a new tab)`
+  const content = (
+    <>
+      <span className="truncate">
+        {item.query}
+        {item.volumeL != null && <span className="text-gray-400"> · {formatVolume(item.volumeL)}</span>}
+      </span>
+      <span className="font-mono shrink-0 inline-flex items-center gap-1">
+        {formatEur(item.price)} {destination && <ExternalLinkIcon />}
+      </span>
+    </>
+  )
+  if (!destination) return <div className="flex justify-between gap-2 text-sm text-gray-600">{content}</div>
+  return (
+    <a
+      href={destination}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={label}
+      title={label}
+      className="flex justify-between gap-2 text-sm text-gray-600 hover:text-indigo-600"
+    >
+      {content}
+    </a>
+  )
+}
+
+function PlanCard({ plan, label }: { plan: BasketPlan; label: string }) {
+  return (
+    <article className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      <header className="flex items-center justify-between px-4 py-2.5 bg-indigo-50 border-b border-indigo-100">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-500">{label}</p>
+          <p className="text-lg font-bold text-indigo-900">{formatEur(plan.total)}</p>
+        </div>
+        <Badge tone={plan.storeCount === 1 ? 'green' : 'indigo'}>
+          {plan.storeCount} {plan.storeCount === 1 ? 'store' : 'stores'}
+        </Badge>
+      </header>
+      <div className="divide-y divide-gray-100">
+        {plan.allocations.map((a) => (
+          <div key={`${a.storeId}|${a.channel}`} className="px-4 py-3">
+            <div className="flex items-baseline justify-between">
+              {a.homepage ? (
+                <a href={a.homepage} target="_blank" rel="noopener noreferrer" className="font-semibold text-sm text-indigo-600 hover:underline">
+                  {a.storeName} <ExternalLinkIcon />
+                </a>
+              ) : (
+                <h3 className="font-semibold text-sm text-gray-600">{a.storeName}</h3>
+              )}
+              <span className="text-sm font-mono">{formatEur(a.total)}</span>
+            </div>
+            <ul className="mt-1 space-y-0.5">
+              {a.items.map((item) => (
+                <li key={item.query}>
+                  <ItemLink item={item} homepage={a.homepage} storeName={a.storeName} />
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-xs text-gray-400">
+              subtotal {formatEur(a.subtotal)} + {fulfilmentIcon(a.feeMode === 'store' ? 'store' : a.feeMode === 'pickup' ? 'pickup' : 'delivery')} {feeLabel(a)}
+            </p>
+          </div>
+        ))}
+      </div>
+    </article>
+  )
+}
+
+/** Every store+channel that carries this item, so switching the chosen allocation isn't a black box. */
+function OtherStores({ candidates }: { candidates: BasketCandidate[] }) {
+  return (
+    <ul className="mt-1.5 space-y-1 text-sm">
+      {candidates.map((c) => {
+        const destination = c.url || c.homepage
+        const content = (
+          <>
+            <span className="truncate">
+              {fulfilmentIcon(c.channel === 'offline' ? 'store' : 'delivery')} {c.storeName}
+              {c.volumeL != null && <span className="text-gray-400"> · {formatVolume(c.volumeL)}</span>}
+            </span>
+            <span className="font-mono shrink-0 inline-flex items-center gap-1">
+              {formatEur(c.price)} {destination && <ExternalLinkIcon />}
+            </span>
+          </>
+        )
+        return (
+          <li key={`${c.storeId}|${c.channel}`}>
+            {destination ? (
+              <a href={destination} target="_blank" rel="noopener noreferrer" className="flex justify-between gap-2 text-gray-600 hover:text-indigo-600">
+                {content}
+              </a>
+            ) : (
+              <div className="flex justify-between gap-2 text-gray-600">{content}</div>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+export default function BasketApp() {
+  const [items, updateItems] = useBasketList()
+  const [input, setInput] = useState('')
+  const [prefs, updatePrefs] = usePrefs()
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+
+  const queries = useMemo(() => items.map((i) => i.query), [items])
+  const stream = useBasketStream(queries)
+
+  const candidates = useMemo(() => queries.map((q) => matchCandidates(q, stream[q]?.offers ?? [])), [queries, stream])
+  const candidatesByQuery = useMemo(() => new Map(candidates.map((c) => [c.query, c])), [candidates])
+  const plans = useMemo(() => optimizeBasket(candidates, prefs.city), [candidates, prefs.city])
+  const missing = useMemo(
+    () => candidates.filter((c) => c.candidates.length === 0 && (stream[c.query]?.done ?? false)),
+    [candidates, stream],
+  )
+  const anyBusy = items.length > 0 && items.some((i) => !(stream[i.query]?.done ?? false))
+  const errors = items.map((i) => stream[i.query]?.error).filter((e): e is string => !!e)
+
+  const addItem = () => {
+    let added = false
+    updateItems((list) => {
+      const next = addBasketItem(list, input)
+      added = next !== list
+      return next
+    })
+    if (added) setInput('')
+  }
+
+  const removeItem = (id: string) => updateItems((list) => removeBasketItem(list, id))
+  const clearBasket = () => updateItems(() => [])
+  const toggleExpanded = (query: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(query)) next.delete(query)
+      else next.add(query)
+      return next
+    })
+
+  return (
+    <main className="max-w-2xl mx-auto px-2 pt-5 pb-16 space-y-5">
+      <p className="text-sm text-gray-500">
+        Add every bottle you want and we’ll find the cheapest way to buy all of them, splitting across stores where that pays off.
+      </p>
+
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          addItem()
+        }}
+      >
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Amaro Averna, Giffard Banane…"
+          aria-label="Add a bottle to the basket"
+          className="flex-1 min-w-0 bg-white rounded-xl border border-gray-200 shadow-sm px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+        />
+        <button
+          type="submit"
+          disabled={input.trim().length < 2}
+          className="shrink-0 px-4 py-2 bg-indigo-600 text-white rounded-xl font-semibold text-sm shadow-sm hover:bg-indigo-700 disabled:opacity-40 transition"
+        >
+          Add
+        </button>
+      </form>
+
+      {items.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <ul className="flex flex-wrap gap-2">
+              {items.map((item) => {
+                const s = stream[item.query]
+                const itemCandidates = candidatesByQuery.get(item.query)?.candidates ?? []
+                const found = itemCandidates.length
+                const status = !s || !s.done ? 'searching…' : found > 0 ? `${found} store${found === 1 ? '' : 's'}` : 'not found'
+                const canExpand = found > 1
+                return (
+                  <li
+                    key={item.id}
+                    className="flex items-center gap-1.5 bg-white rounded-full border border-gray-200 pl-3 pr-1.5 py-1 text-sm shadow-sm"
+                  >
+                    <span>{item.query}</span>
+                    {canExpand ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleExpanded(item.query)}
+                        aria-expanded={expanded.has(item.query)}
+                        className="text-xs text-gray-400 hover:text-indigo-600 underline decoration-dotted"
+                      >
+                        {status} {expanded.has(item.query) ? '▲' : '▼'}
+                      </button>
+                    ) : (
+                      <span className={`text-xs ${status === 'not found' ? 'text-red-500' : 'text-gray-400'}`}>{status}</span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Remove ${item.query}`}
+                      onClick={() => removeItem(item.id)}
+                      className="flex h-5 w-5 items-center justify-center rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+                    >
+                      ×
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="flex items-center gap-2 shrink-0">
+              <CitySelect options={{ ...DEFAULT_RANK_OPTIONS, city: prefs.city }} onChange={(o) => updatePrefs({ city: o.city })} />
+              <button type="button" onClick={clearBasket} className="text-xs text-gray-400 hover:text-red-500">
+                Clear basket
+              </button>
+            </div>
+          </div>
+
+          {items
+            .filter((item) => expanded.has(item.query))
+            .map((item) => (
+              <div key={item.id} className="bg-white rounded-xl border border-gray-200 shadow-sm px-4 py-2.5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">All stores for “{item.query}”</p>
+                <OtherStores candidates={candidatesByQuery.get(item.query)?.candidates ?? []} />
+              </div>
+            ))}
+        </div>
+      )}
+
+      {errors.length > 0 && <ErrorAlert message={errors.join(' · ')} />}
+
+      {items.length === 0 ? (
+        <EmptyState icon="🛒" title="Your basket is empty" description="Add a few bottles above to compare the cheapest way to buy them all." />
+      ) : (
+        <>
+          {anyBusy && <p className="text-sm text-gray-400">Searching stores for every item…</p>}
+
+          {plans.length > 0 && (
+            <section className="space-y-3">
+              {plans.map((plan, i) => (
+                <PlanCard key={i} plan={plan} label={planLabel(plan, i, plans[0])} />
+              ))}
+            </section>
+          )}
+
+          {!anyBusy && plans.length === 0 && (
+            <EmptyState title="No combination found" description="None of the added bottles were matched to an in-stock offer yet." />
+          )}
+
+          {missing.length > 0 && (
+            <section className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+              <h3 className="text-sm font-semibold text-amber-800">Not found in any tracked store</h3>
+              <ul className="mt-1 text-sm text-amber-700 list-disc list-inside">
+                {missing.map((m) => (
+                  <li key={m.query}>{m.query}</li>
+                ))}
+              </ul>
+              <p className="mt-1 text-xs text-amber-600">
+                Either genuinely not carried locally, or listed under a different name — try a shorter or simpler version of the name.
+              </p>
+            </section>
+          )}
+        </>
+      )}
+    </main>
+  )
+}
+

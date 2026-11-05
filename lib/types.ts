@@ -71,3 +71,31 @@ export type SearchStreamEvent =
   | { type: 'start'; query: string; sources: { id: string; name: string }[] }
   | ({ type: 'source' } & SourceResult)
   | { type: 'done' }
+
+export type BasketLineItem = {
+  query: string
+  title: string
+  price: number
+  url: string | null
+  urlKind?: 'product' | 'search' | 'website'
+  volumeL: number | null
+}
+
+export type BasketStoreAllocation = {
+  storeId: string
+  storeName: string
+  homepage: string
+  channel: Channel
+  items: BasketLineItem[]
+  subtotal: number
+  fee: number
+  /** 'store' = walk-in offline purchase (no delivery concept, no fee ever). */
+  feeMode: 'free' | 'pickup' | 'delivery' | 'store'
+  total: number
+}
+
+export type BasketPlan = {
+  allocations: BasketStoreAllocation[]
+  total: number
+  storeCount: number
+}

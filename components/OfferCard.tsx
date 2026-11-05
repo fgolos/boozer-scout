@@ -45,7 +45,7 @@ export function shippingLabel(o: RankedOffer, includeShipping = false): string {
   return `${label}${o.shippingEstimated ? ' (est.)' : ''}`
 }
 
-const fulfilmentIcon = (o: RankedOffer) => (o.fulfilment === 'store' ? '🏪' : o.fulfilment === 'pickup' ? '🏬' : '🚚')
+export const fulfilmentIcon = (channel: 'store' | 'pickup' | 'delivery') => (channel === 'store' ? '🏪' : channel === 'pickup' ? '🏬' : '🚚')
 
 function Thumbnail({ imageUrl }: { imageUrl: string | null }) {
   if (!imageUrl) return <span className="text-2xl">🍾</span>
@@ -53,7 +53,7 @@ function Thumbnail({ imageUrl }: { imageUrl: string | null }) {
   return <img src={imageUrl} alt="" loading="lazy" className="max-w-full max-h-full object-contain" />
 }
 
-function ExternalLinkIcon() {
+export function ExternalLinkIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="inline-block h-3 w-3 align-baseline">
       <path d="M6 3H3v10h10v-3M9 2h5v5M7 9l7-7" />
@@ -91,7 +91,7 @@ export function FulfilmentBadges({ offer: o, includeShipping = false }: { offer:
   return (
     <>
       <Badge tone={o.fulfilment === 'pickup' ? 'green' : 'gray'}>
-        {fulfilmentIcon(o)} {shippingLabel(o, includeShipping)}
+        {fulfilmentIcon(o.fulfilment)} {shippingLabel(o, includeShipping)}
       </Badge>
       {o.fulfilment === 'pickup' && o.deliveryCost > 0 && (
         <Badge>or 🚚 +{formatEur(o.deliveryCost)} delivery</Badge>

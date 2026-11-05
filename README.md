@@ -45,6 +45,11 @@ source in parallel, streams results back as they arrive and tells you where it's
   Suggestions open only when editing or pressing ArrowDown, not when focusing an unchanged query or opening results.
   The search field's clear button works on desktop and mobile, keeps the input focused and leaves current results
   visible until another search is submitted.
+- **Basket optimiser (`/basket`)** — add a shopping list of bottles and get the cheapest way to buy all of them,
+  split across stores. Honors each store's free-delivery threshold, minimum order and click & collect, and treats
+  a chain's online and in-store (shelf) prices as separate options. Shows the cheapest split plus a fewer-parcels
+  alternative when it costs little extra, every known store and price per bottle (not just the chosen one), and
+  direct links to each product/store. The basket persists across visits, like search history.
 - **Caching** — results are cached per source for 12 h (prices don't change often); "Refresh prices" bypasses it.
 
 ## Data sources
@@ -146,9 +151,9 @@ ranking, filters, matching run client-side (lib/match.ts, lib/scoring.ts)
 
 ## Roadmap
 
-- **Phase 2 — basket optimiser:** enter a list (`Campari + Koskenkorva 1L + Lillet Blanc`) and get the cheapest
-  store or store combination, counting delivery once per store and free-delivery thresholds.
-- More sources (Vynoteka, Barbora direct, Prike, Vyno klubas).
+- Basket: quantity-aware items (more than one bottle each), an "available today" (pickup/in-store only, no
+  courier wait) plan variant, and overriding the chosen store for a single item without recomputing everything.
+- More sources (Vynoteka, Barbora direct, Vyno klubas).
 - Deploy to Vercel with a shared cache.
 - Price history and "alert me when it drops".
 

@@ -188,14 +188,19 @@ export default function SearchApp() {
 
   const best = ranked.bestValue
   useEffect(() => {
-    if (!state.done || !query || state.error) return
-    updateHistory((list) =>
-      recordBest(
-        list,
-        query,
-        best ? { storeName: best.storeName, perL: best.effectivePerL, price: best.price, volumeL: best.volumeL } : undefined,
-      ),
-    )
+    if (!query) return
+    if (best) {
+      updateHistory((list) =>
+        recordBest(list, query, {
+          storeName: best.storeName,
+          perL: best.effectivePerL,
+          price: best.price,
+          volumeL: best.volumeL,
+        }),
+      )
+    } else if (state.done && !state.error) {
+      updateHistory((list) => recordBest(list, query, undefined))
+    }
   }, [state.done, state.error, query, best, updateHistory])
 
   const perLOf = (o: (typeof ranked.exact)[number]) => (options.includeShipping ? o.effectivePerL : o.shelfPerL)

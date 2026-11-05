@@ -524,6 +524,17 @@ describe('Offer fulfilment badges', () => {
 })
 
 describe('Shopping copy', () => {
+  it('records the best available offer when a stream errors after returning results', () => {
+    vi.mocked(useSearchStream).mockReturnValue({
+      query: search.query, sources: [], offers: [bottle, spritz], done: true, error: 'Search stream failed',
+    })
+    renderSearch()
+
+    const history = JSON.parse(window.localStorage.getItem(HISTORY_KEY)!)
+    expect(history.find((entry: { query: string }) => entry.query === search.query).best)
+      .toMatchObject({ storeName: 'Drinkas' })
+  })
+
   it('keeps current results and the search query when clearing only the input', async () => {
     stream([bottle])
     renderSearch()

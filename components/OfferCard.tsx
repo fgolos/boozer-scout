@@ -12,6 +12,7 @@ type Props = {
   onDismiss?: (offer: RankedOffer) => void
   onHideWord?: (word: string) => void
   getHideWordCount: (word: string) => number
+  onAddAndLock?: (offer: RankedOffer) => void
 }
 
 export function Badge({ children, tone = 'gray' }: { children: React.ReactNode; tone?: 'gray' | 'green' | 'amber' | 'red' | 'indigo' }) {
@@ -106,8 +107,17 @@ export function FulfilmentBadges({ offer: o, includeShipping = false }: { offer:
   )
 }
 
-export default function OfferCard({ offer: o, rank, options, range, barMax, onDismiss, onHideWord, getHideWordCount }: Props) {
-  // Keep the headline €/L and bottle total on the same side of the delivery-cost toggle.
+export default function OfferCard({
+  offer: o,
+  rank,
+  options,
+  range,
+  barMax,
+  onDismiss,
+  onHideWord,
+  getHideWordCount,
+  onAddAndLock,
+}: Props) {
   const perL = options.includeShipping ? o.effectivePerL : o.shelfPerL
   const bottleTotal = options.includeShipping ? o.effectiveTotal : o.price
   const color = heatColor(priceHeat(perL, range))
@@ -156,18 +166,32 @@ export default function OfferCard({ offer: o, rank, options, range, barMax, onDi
               <TitleWords title={o.title} onHideWord={onHideWord} getHideWordCount={getHideWordCount} />
             </div>
           </div>
-          {!o.inStock && <Badge tone="red">out of stock</Badge>}
-          {onDismiss && (
-            <button
-              type="button"
-              onClick={() => onDismiss(o)}
-              title="Hide this result"
-              aria-label="Hide this result"
-              className="shrink-0 w-5 h-5 flex items-center justify-center rounded-full text-gray-300 hover:text-gray-500 hover:bg-gray-100 transition"
-            >
-              ✕
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-1">
+            {!o.inStock && <Badge tone="red">out of stock</Badge>}
+            {onAddAndLock && (
+              <button
+                type="button"
+                onClick={() => onAddAndLock(o)}
+                disabled={o.volumeL == null}
+                title={o.volumeL == null ? 'Bottle size is unavailable for this result' : `Add to basket from ${o.storeName}, limited to ${formatVolume(o.volumeL)}`}
+                aria-label={`Add ${o.title} to basket from ${o.storeName}${o.volumeL == null ? '' : ` · ${formatVolume(o.volumeL)}`}`}
+                className="rounded-md border border-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-500 hover:border-indigo-300 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Add {o.volumeL == null ? '' : `${formatVolume(o.volumeL)} `}from {o.storeName}
+              </button>
+            )}
+            {onDismiss && (
+              <button
+                type="button"
+                onClick={() => onDismiss(o)}
+                title="Hide this result"
+                aria-label="Hide this result"
+                className="shrink-0 w-5 h-5 flex items-center justify-center rounded-full text-gray-300 hover:text-gray-500 hover:bg-gray-100 transition"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Hero row: €/L is the primary number (what you compare bottles by); €/bottle is secondary context. */}

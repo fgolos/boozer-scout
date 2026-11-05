@@ -33,7 +33,7 @@ export function parseBalticXl(html: string): Offer[] {
     if (!title || price == null || price <= 0) return
     const oldPrice = readSupPrice(card.find('[class*="old"]').first())
     const size = parseSize(title)
-    offers.push({
+    const onlineOffer: Offer = {
       storeId: 'balticxl',
       storeName: store.name,
       sourceId: 'balticxl',
@@ -49,7 +49,8 @@ export function parseBalticXl(html: string): Offer[] {
       inStock: card.find('.in-stock-icon').length > 0,
       channel: 'online',
       updatedAt: null,
-    })
+    }
+    offers.push(onlineOffer, { ...onlineOffer, channel: 'offline' })
   })
   return offers
 }
@@ -57,6 +58,7 @@ export function parseBalticXl(html: string): Offer[] {
 export const balticxl: SourceAdapter = {
   id: 'balticxl',
   name: getStore('balticxl').name,
+  cacheVersion: 2,
   async search(query, signal) {
     return parseBalticXl(await fetchText(getStore('balticxl').searchUrl!(query), signal))
   },

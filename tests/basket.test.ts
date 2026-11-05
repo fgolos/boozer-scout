@@ -26,10 +26,10 @@ describe('matchCandidates', () => {
       offer({ storeId: 'drinkas', title: 'Campari Bitter 1l', price: 23.99 }),
       offer({ storeId: 'drinkas', title: 'Campari Bitter 0.7l', price: 18.99, volumeL: 0.7 }),
       offer({ storeId: 'gerimas', title: 'CAMPARI Bitter 1L', price: 24.99 }),
-      offer({ storeId: 'gerimas', title: 'Cynar 0.7L', price: 18 }), // doesn't match the query
-      offer({ storeId: 'rimi', title: 'Campari 1l', price: 15, inStock: false }), // out of stock
+      offer({ storeId: 'gerimas', title: 'Cynar 0.7L', price: 18 }),
+      offer({ storeId: 'rimi', title: 'Campari 1l', price: 15, inStock: false }),
     ])
-    expect(result.candidates.map((c) => [c.storeId, c.price])).toEqual([
+    expect(result.candidates.map((candidate) => [candidate.storeId, candidate.price])).toEqual([
       ['drinkas', 23.99],
       ['gerimas', 24.99],
     ])
@@ -53,7 +53,7 @@ describe('matchCandidates', () => {
 
   it('uses total pack volume for unit price and lower purchase price to break ties', () => {
     const result = matchCandidates('Campari', [
-      offer({ title: 'Campari 1L', price: 25 }),
+      offer({ price: 25 }),
       offer({ title: 'Campari 6x700ml', volumeL: 0.7, packCount: 6, price: 84 }),
       offer({ title: 'Campari 2L', volumeL: 2, price: 40 }),
     ])
@@ -79,19 +79,39 @@ describe('matchCandidates', () => {
       offer({ storeId: 'gerimas', title: 'Campari unknown', volumeL: null, price: 10 }),
       offer({ storeId: 'gerimas', title: 'Campari other unknown', volumeL: null, price: 9 }),
     ]
-    expect(matchCandidates('Campari', offers).candidates.map((c) => c.price)).toEqual([25, 9])
-    expect(matchCandidates('Campari', offers, 1).candidates.map((c) => c.price)).toEqual([25])
+    expect(matchCandidates('Campari', offers).candidates.map((candidate) => candidate.price)).toEqual([25, 9])
+    expect(matchCandidates('Campari', offers, 1).candidates.map((candidate) => candidate.price)).toEqual([25])
   })
 
-  it('keeps online and offline offers from the same chain as separate candidates', () => {
-    // Pricelio reports Maxima's webshop and its physical shelf price under the same storeId.
+  it('prefers a shelf-price candidate when a retailer has both channels for the selected item', () => {
     const result = matchCandidates('Campari', [
       offer({ storeId: 'maxima', sourceId: 'pricelio', title: 'Campari 1l', price: 19.99, channel: 'offline' }),
       offer({ storeId: 'maxima', sourceId: 'pricelio', title: 'Campari 1l', price: 21.99, channel: 'online' }),
     ])
-    expect(result.candidates.map((c) => [c.storeId, c.channel, c.price])).toEqual([
+    expect(result.candidates.map((candidate) => [candidate.storeId, candidate.channel, candidate.price])).toEqual([
       ['maxima', 'offline', 19.99],
-      ['maxima', 'online', 21.99],
+    ])
+  })
+
+  it('keeps an online route when the selected size has no observed shelf price', () => {
+    const result = matchCandidates('Campari', [
+      offer({ storeId: 'maxima', title: 'Campari 700ml', price: 17.99, volumeL: 0.7, channel: 'offline' }),
+      offer({ storeId: 'maxima', title: 'Campari 1l', price: 21.99, volumeL: 1, channel: 'online' }),
+    ], 1)
+    expect(result.candidates.map((candidate) => [candidate.storeId, candidate.channel, candidate.volumeL])).toEqual([
+      ['maxima', 'online', 1],
+    ])
+    expect(result.sizes).toEqual([0.7, 1])
+  })
+
+  it('restricts a locked item to its selected retailer and prefers its observed shelf price', () => {
+    const result = matchCandidates('Campari', [
+      offer({ storeId: 'maxima', price: 19.99, channel: 'offline' }),
+      offer({ storeId: 'maxima', price: 21.99, channel: 'online' }),
+      offer({ storeId: 'drinkas', price: 18 }),
+    ], 1, 1, 'maxima')
+    expect(result.candidates.map((candidate) => [candidate.storeId, candidate.channel])).toEqual([
+      ['maxima', 'offline'],
     ])
   })
 
@@ -103,7 +123,7 @@ describe('matchCandidates', () => {
 describe('storeFee', () => {
   it('is always free for offline (walk-in shelf) offers, regardless of the store’s online policy', () => {
     expect(storeFee('maxima', 5, 'Vilnius', 'offline')).toEqual({ fee: 0, mode: 'store' })
-    expect(storeFee('balticxl', 5, 'Vilnius', 'offline')).toEqual({ fee: 0, mode: 'store' }) // even below Baltic XL's online €50 minimum
+    expect(storeFee('balticxl', 5, 'Vilnius', 'offline')).toEqual({ fee: 0, mode: 'store' })
   })
 
   it('waives the fee once the subtotal clears freeOver', () => {
@@ -117,7 +137,6 @@ describe('storeFee', () => {
   })
 
   it('returns null when no fulfilment route meets the store’s minimum order', () => {
-    // Baltic XL requires a €50 order for both courier and pickup.
     expect(storeFee('balticxl', 29.99, 'Vilnius', 'online')).toBeNull()
     expect(storeFee('balticxl', 55, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'pickup' })
   })
@@ -183,7 +202,7 @@ describe('optimizeBasket', () => {
       offer({ storeId: 'gerimas', title: 'Amaro Averna 700ml', volumeL: 0.7, price: 24 }),
       offer({ storeId: 'balticxl', title: 'Amaro Averna 1L', price: 29.99 }),
     ])
-    expect(candidates.candidates.map((c) => c.price)).toEqual([29.99, 30.39, 24])
+    expect(candidates.candidates.map((candidate) => candidate.price)).toEqual([29.99, 30.39, 24])
     const [plan] = optimizeBasket([candidates], 'Vilnius')
     expect(plan.total).toBe(28.99)
     expect(plan.allocations[0].storeId).toBe('gerimas')
@@ -210,27 +229,19 @@ describe('optimizeBasket', () => {
 
   it('finds the cheapest store split, excluding stores whose minimum order is not met alone', () => {
     const plans = optimizeBasket(items(), 'Vilnius')
-    // Baltic XL (min order €50) can't fulfil Averna (€29.99) by itself, so it must lose to Drinkas there.
     expect(plans[0].total).toBeCloseTo(118.8, 2)
-    expect(plans[0].allocations.map((a) => a.storeId).sort()).toEqual(['amberdrinks', 'drinkas', 'gerimas'])
-    expect(plans[0].allocations.find((a) => a.storeId === 'balticxl')).toBeUndefined()
+    expect(plans[0].allocations.map((allocation) => allocation.storeId).sort()).toEqual(['amberdrinks', 'drinkas', 'gerimas'])
+    expect(plans[0].allocations.find((allocation) => allocation.storeId === 'balticxl')).toBeUndefined()
   })
 
   it('also offers a fewer-stores alternative when it is not already cheapest', () => {
     const plans = optimizeBasket(items(), 'Vilnius')
-    const simplest = plans.find((p) => p.storeCount < plans[0].storeCount)
+    const simplest = plans.find((plan) => plan.storeCount < plans[0].storeCount)
     expect(simplest).toBeDefined()
     expect(simplest!.total).toBeCloseTo(121.8, 2)
   })
 
-  it('ignores items nobody carries and reports an empty plan list when nothing is findable', () => {
-    const candidates = [matchCandidates('Giffard Caribbean Pineapple', [])]
-    expect(optimizeBasket(candidates, 'Vilnius')).toEqual([])
-  })
-
   it('treats a chain’s offline shelf price and online webshop price as separate allocations', () => {
-    // Maxima's Pricelio-reported shelf price (offline, no fee) undercuts its webshop price once
-    // the webshop's own delivery fee is added — the optimizer must pick the offline one.
     const candidates = [
       matchCandidates('Campari', [
         offer({ storeId: 'maxima', sourceId: 'pricelio', title: 'Campari 1l', price: 19.99, channel: 'offline' }),
@@ -238,8 +249,13 @@ describe('optimizeBasket', () => {
       ]),
     ]
     const [plan] = optimizeBasket(candidates, 'Vilnius')
-    expect(plan.total).toBeCloseTo(19.99, 2) // no delivery fee added
+    expect(plan.total).toBeCloseTo(19.99, 2)
     expect(plan.allocations[0].channel).toBe('offline')
     expect(plan.allocations[0].feeMode).toBe('store')
+  })
+
+  it('ignores items nobody carries and reports an empty plan list when nothing is findable', () => {
+    const candidates = [matchCandidates('Giffard Caribbean Pineapple', [])]
+    expect(optimizeBasket(candidates, 'Vilnius')).toEqual([])
   })
 })

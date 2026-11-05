@@ -84,7 +84,7 @@ export const STORES: Record<string, StoreInfo> = {
       freeOver: 100,
       minOrder: 50,
       pickup: { fee: 0, minOrder: 50, locations: [{ city: 'Vilnius', address: 'Pelesos g. 1 (Cash&Carry)' }] },
-      notes: 'Fee under €100 shown only at checkout. Free pickup at the Vilnius Cash&Carry.',
+      notes: 'Online orders, including pickup, require €50 minimum. In-stock web-listed items can also be bought in person at the listed price with no minimum. Delivery fee under €100 is shown only at checkout.',
       source: 'https://www.balticxl.lt/pirkimo-salygos',
     },
   },
@@ -188,13 +188,14 @@ export const STORES: Record<string, StoreInfo> = {
     name: 'Prike',
     homepage: 'https://prikeshop.lt',
     searchUrl: (q) => `https://prikeshop.lt/?s=${enc(q)}&post_type=product`,
-    channels: ['online'],
+    channels: ['online', 'offline'],
     shipping: {
       deliveryFee: 5,
       freeOver: 60,
       minOrder: null,
+      pickup: { fee: 0, minOrder: null, locations: [{ city: 'Vilnius' }] },
       notes:
-        'Venipak courier LT-wide, business days 10:00–17:00 (18:00–20:00 slot in major cities). No pickup point listed. ' +
+        'Walk-in purchases and free pickup of online orders are available in Vilnius. Venipak courier LT-wide, business days 10:00–17:00 (18:00–20:00 slot in major cities). ' +
         'Wine-focused: one of the biggest Baltic premium beverage distributors, with a dedicated wine catalogue.',
       source: 'https://prikeshop.lt/lt/prekiu-pristatymas-2/',
     },
@@ -234,8 +235,8 @@ export const STORES: Record<string, StoreInfo> = {
         locations: [{ city: 'Vilnius' }, { city: 'Kaunas' }, { city: 'Klaipėda' }, { city: 'Panevėžys' }, { city: 'Alytus' }],
       },
       notes:
-        'Wholesale cash & carry chain (Sanitex); a free client card is needed in-store, and prices are only ' +
-        'visible when logged in. Pricelio covers only non-alcoholic items (soda, tonic) for this chain, as ' +
+        'Wholesale cash & carry chain (Sanitex); assuming the user’s free client card, in-store customer prices are accessible. ' +
+        'Prices are only visible when logged in. Pricelio covers only non-alcoholic items (soda, tonic) for this chain, as ' +
         'occasional flyer promos — not a live feed, and never alcohol.',
       source: 'https://play.google.com/store/apps/details?id=com.mobile.sanitex.promocashcarry',
     },

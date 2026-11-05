@@ -7,6 +7,8 @@ export type SearchPayload = { offers: Offer[]; warning?: string }
 export type SourceAdapter = {
   id: string
   name: string
+  /** Bump when cached offer semantics change, without invalidating unrelated sources. */
+  cacheVersion?: number
   search: (query: string, signal: AbortSignal) => Promise<Offer[] | SearchPayload>
 }
 

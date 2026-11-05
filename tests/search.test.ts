@@ -26,6 +26,17 @@ describe('searchSource', () => {
     expect(search).toHaveBeenCalledTimes(2)
   })
 
+  it('uses a source-specific cache version when offer semantics change', async () => {
+    const search = vi.fn().mockResolvedValue([])
+    const src = adapter('balticxl', search)
+    await searchSource({ ...src, cacheVersion: 1 }, 'Campari', { cache, ttlMs: 60_000 })
+    const updated = await searchSource({ ...src, cacheVersion: 2 }, 'Campari', { cache, ttlMs: 60_000 })
+    expect(updated.cached).toBe(false)
+    expect(search).toHaveBeenCalledTimes(2)
+    expect((await searchSource({ ...src, cacheVersion: 2 }, 'Campari', { cache, ttlMs: 60_000 })).cached).toBe(true)
+    expect(search).toHaveBeenCalledTimes(2)
+  })
+
   it('reports errors and timeouts without throwing', async () => {
     const failing = await searchSource(adapter('b', () => Promise.reject(new Error('HTTP 403'))), 'x', { cache, ttlMs: 1 })
     expect(failing).toMatchObject({ status: 'error', error: 'HTTP 403' })

@@ -6,10 +6,11 @@ import { filterPill } from '@/components/controls'
 import { ExternalLinkIcon, fulfilmentIcon } from '@/components/OfferCard'
 import EmptyState from '@/components/EmptyState'
 import ErrorAlert from '@/components/ErrorAlert'
-import { matchCandidates, optimizeBasket, type BasketCandidate } from '@/lib/basket'
-import { addBasketItem, removeBasketItem } from '@/lib/basketList'
+import { matchCandidates, optimizeBasket, storeFee, type BasketCandidate } from '@/lib/basket'
+import { removeBasketItem, setBasketItem } from '@/lib/basketList'
 import { formatVolume } from '@/lib/normalize'
 import { formatEur } from '@/lib/scoring'
+import { getStore } from '@/lib/stores'
 import { useBasketList } from '@/lib/useBasketList'
 import { useBasketStream } from '@/lib/useBasketStream'
 import { usePrefs } from '@/lib/usePrefs'
@@ -165,7 +166,14 @@ export default function BasketApp() {
   const stream = useBasketStream(queries)
 
   const candidates = useMemo(
-    () => items.map((item) => matchCandidates(item.query, stream[item.query]?.offers ?? [], item.volumeL, item.quantity)),
+    () => items.map((item) => matchCandidates(item.query, stream[item.query]?.offers ?? [], item.volumeL, item.quantity, item.storeId)),
+    [items, stream],
+  )
+  const allCandidatesByQuery = useMemo(
+    () => new Map(items.map((item) => [
+      item.query,
+      matchCandidates(item.query, stream[item.query]?.offers ?? [], item.volumeL, item.quantity),
+    ])),
     [items, stream],
   )
   const candidatesByQuery = useMemo(() => new Map(candidates.map((c) => [c.query, c])), [candidates])
@@ -174,15 +182,33 @@ export default function BasketApp() {
     () => candidates.filter((c) => c.candidates.length === 0 && (stream[c.query]?.done ?? false)),
     [candidates, stream],
   )
+  const singleItemMinimumOrderBlock = useMemo(() => {
+    if (items.length !== 1 || candidates.length !== 1 || candidates[0].candidates.length === 0) return null
+    const item = candidates[0]
+    const blockers = item.candidates.map((candidate) => {
+      const subtotal = candidate.price * item.quantity
+      const minOrder = getStore(candidate.storeId).shipping.minOrder
+      if (minOrder == null || subtotal >= minOrder || storeFee(candidate.storeId, subtotal, prefs.city, candidate.channel)) {
+        return null
+      }
+      return { storeId: candidate.storeId, storeName: candidate.storeName, minOrder, subtotal }
+    })
+    if (blockers.some((blocker) => blocker == null)) return null
+
+    const stores = [...new Map(blockers.map((blocker) => [blocker!.storeId, blocker!])).values()]
+    if (stores.length !== 1) return 'Matching offers are available, but this item does not meet the stores’ minimum orders. Add items to reach a minimum, or choose another store.'
+    const [blocker] = stores
+    return `${blocker.storeName} requires a ${formatEur(blocker.minOrder)} minimum order; this item totals ${formatEur(blocker.subtotal)}. Add items to reach the minimum, or choose another store.`
+  }, [items.length, candidates, prefs.city])
   const anyBusy = items.length > 0 && items.some((i) => !(stream[i.query]?.done ?? false))
   const errors = items.map((i) => stream[i.query]?.error).filter((e): e is string => !!e)
 
   const addItem = () => {
     let added = false
     updateItems((list) => {
-      const next = addBasketItem(list, input)
-      added = next !== list
-      return next
+      const result = setBasketItem(list, input)
+      added = result.change !== 'unchanged'
+      return result.items
     })
     if (added) setInput('')
   }
@@ -191,6 +217,14 @@ export default function BasketApp() {
   const clearBasket = () => updateItems(() => [])
   const selectVolume = (id: string, volumeL: number | null) =>
     updateItems((list) => list.map((item) => item.id === id ? { ...item, volumeL } : item))
+  const selectStore = (id: string, storeId: string | null) =>
+    updateItems((list) => list.map((item) => {
+      if (item.id !== id) return item
+      if (storeId) return { ...item, storeId }
+      const next = { ...item }
+      delete next.storeId
+      return next
+    }))
   const changeQuantity = (id: string, delta: number) =>
     updateItems((list) => list.map((item) => item.id === id ? { ...item, quantity: (item.quantity ?? 1) + delta } : item))
   const toggleExpanded = (query: string) =>
@@ -259,11 +293,19 @@ export default function BasketApp() {
             {items.map((item) => {
               const s = stream[item.query]
               const matched = candidatesByQuery.get(item.query)
-              const found = matched?.candidates.length ?? 0
-              const status = !s || !s.done ? 'searching…' : found > 0 ? `${found} store${found === 1 ? '' : 's'}` : 'not found'
+              const allMatched = allCandidatesByQuery.get(item.query)
+              const foundStores = new Set(matched?.candidates.map((candidate) => candidate.storeId)).size
+              const storeNames = new Map((allMatched?.candidates ?? []).map((candidate) => [candidate.storeId, candidate.storeName]))
+              if (item.storeId && !storeNames.has(item.storeId)) {
+                storeNames.set(item.storeId, getStore(item.storeId).name)
+              }
+              const selectedStoreName = item.storeId ? storeNames.get(item.storeId) ?? getStore(item.storeId).name : null
+              const status = !s || !s.done ? 'searching…' : foundStores > 0
+                ? `${foundStores} store${foundStores === 1 ? '' : 's'}`
+                : 'not found'
               const isExpanded = expanded.has(item.query)
               const quantity = item.quantity ?? 1
-              const sizes = [...new Set([...(matched?.sizes ?? []), ...(item.volumeL != null ? [item.volumeL] : [])])].sort((a, b) => a - b)
+              const sizes = [...new Set([...(allMatched?.sizes ?? []), ...(item.volumeL != null ? [item.volumeL] : [])])].sort((a, b) => a - b)
               return (
                 <li key={item.id} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                   <div className="flex items-center gap-2 px-3 py-2">
@@ -277,7 +319,7 @@ export default function BasketApp() {
                     >
                       <span className="block truncate text-sm font-medium text-gray-700">{item.query}</span>
                       <span className={`block text-xs ${status === 'not found' ? 'text-red-500' : 'text-gray-400'}`}>
-                        {item.volumeL == null ? 'Any size' : formatVolume(item.volumeL)} · {status} {isExpanded ? '▲' : '▼'}
+                        {item.volumeL == null ? 'Any size' : formatVolume(item.volumeL)} · {selectedStoreName ? `${selectedStoreName} only · ` : ''}{status} {isExpanded ? '▲' : '▼'}
                       </span>
                     </button>
                     <div role="group" aria-label={`Quantity for ${item.query}`} className="flex shrink-0 items-center rounded-full border border-gray-200 text-sm">
@@ -311,7 +353,7 @@ export default function BasketApp() {
                     </button>
                   </div>
                   <div id={`options-${item.id}`} hidden={!isExpanded} className="border-t border-gray-100 px-3 py-2.5 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <div role="group" aria-label={`Bottle size for ${item.query}`} className="flex flex-wrap gap-1">
                         {[null, ...sizes].map((size) => (
                           <button
@@ -325,6 +367,20 @@ export default function BasketApp() {
                           </button>
                         ))}
                       </div>
+                      <label className="flex items-center gap-1 text-xs text-gray-500">
+                        Store
+                        <select
+                          aria-label={`Store for ${item.query}`}
+                          value={item.storeId ?? ''}
+                          onChange={(event) => selectStore(item.id, event.target.value || null)}
+                          className="max-w-36 rounded-md border border-gray-200 bg-white px-1.5 py-1 text-xs text-gray-700"
+                        >
+                          <option value="">Any store</option>
+                          {[...storeNames].sort((a, b) => a[1].localeCompare(b[1])).map(([storeId, storeName]) => (
+                            <option key={storeId} value={storeId}>{storeName}</option>
+                          ))}
+                        </select>
+                      </label>
                       <a
                         href={`/?q=${encodeURIComponent(item.query)}`}
                         className="inline-flex h-7 shrink-0 items-center gap-1 text-xs text-indigo-600 hover:underline"
@@ -341,7 +397,11 @@ export default function BasketApp() {
                     <OtherStores candidates={matched?.candidates ?? []} />
                     {matched?.candidates.length === 0 && s?.done && (
                       <p className="text-sm text-amber-700">
-                        {item.volumeL != null ? `No in-stock offers for ${formatVolume(item.volumeL)}. Choose another size or Any size.` : 'No in-stock offers found.'}
+                        {item.storeId
+                          ? `No in-stock offers at ${selectedStoreName}${item.volumeL != null ? ` for ${formatVolume(item.volumeL)}` : ''}. Choose another store or Any store.`
+                          : item.volumeL != null
+                            ? `No in-stock offers for ${formatVolume(item.volumeL)}. Choose another size or Any size.`
+                            : 'No in-stock offers found.'}
                       </p>
                     )}
                   </div>
@@ -370,20 +430,29 @@ export default function BasketApp() {
           )}
 
           {!anyBusy && plans.length === 0 && (
-            <EmptyState title="No combination found" description="None of the added bottles were matched to an in-stock offer yet." />
+            <EmptyState
+              title={candidates.some((candidate) => candidate.candidates.length > 0) ? 'Offers found, but no valid order' : 'No combination found'}
+              description={
+                singleItemMinimumOrderBlock ??
+                (candidates.some((candidate) => candidate.candidates.length > 0)
+                  ? 'Matching in-stock offers exist, but they cannot form a valid plan with the current store and size selections. Store minimum orders may be the reason; try another store or size, or add items.'
+                  : 'None of the added bottles were matched to an in-stock offer yet.')
+              }
+            />
           )}
 
           {missing.length > 0 && (
             <section className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-              <h3 className="text-sm font-semibold text-amber-800">Not found in any tracked store</h3>
+              <h3 className="text-sm font-semibold text-amber-800">No in-stock offers for selected items</h3>
               <ul className="mt-1 text-sm text-amber-700 list-disc list-inside">
                 {missing.map((m) => {
-                  const volumeL = items.find((item) => item.query === m.query)?.volumeL
-                  return <li key={m.query}>{m.query}{volumeL != null && ` · ${formatVolume(volumeL)}`}</li>
+                  const item = items.find((entry) => entry.query === m.query)
+                  const storeName = item?.storeId ? getStore(item.storeId).name : null
+                  return <li key={m.query}>{m.query}{item?.volumeL != null && ` · ${formatVolume(item.volumeL)}`}{storeName && ` · ${storeName} only`}</li>
                 })}
               </ul>
               <p className="mt-1 text-xs text-amber-600">
-                Try another bottle size in the item’s options, or a shorter or simpler name. Selected sizes are never replaced automatically.
+                Try another size or store in the item&apos;s options, or a shorter or simpler name. Selected sizes and stores are never replaced automatically.
               </p>
             </section>
           )}

@@ -18,7 +18,7 @@ export async function searchSource(
   { cache, ttlMs, refresh = false, timeoutMs = 10_000 }: SearchOptions,
 ): Promise<SourceResult> {
   const started = Date.now()
-  const key = `v1:${source.id}:${normalizeQueryKey(query)}`
+  const key = `v${source.cacheVersion ?? 1}:${source.id}:${normalizeQueryKey(query)}`
   const base = { sourceId: source.id, sourceName: source.name }
 
   if (!refresh) {

@@ -15,7 +15,7 @@ source in parallel, streams results back as they arrive and tells you where it's
   free-delivery order thresholds (not the amount left to add), minimum orders and small-basket fees.
 - **Best picks** — a "Best value" hero card plus "Cheapest bottle" (full-size) at a glance; €/L heat bars on
   every offer. Cards pair the prominent €/L comparison with a clearly readable bottle or pack price and
-  its volume; chips focus on fulfilment, discounts and order conditions rather than repeating product details.
+  its volume, and show discounts without repeating product details.
   Seller names and thumbnails open the same destination in a new tab: the product page when available,
   labelled "search" for retailer search results or "website" for a homepage fallback. Sellers without any
   destination remain plain text, without a link icon.
@@ -42,7 +42,8 @@ source in parallel, streams results back as they arrive and tells you where it's
   city, courier delivery costs are used for online offers. Local pickup badges stay concise ("free pickup");
   city, address and pickup-point details are listed on the Stores page.
 - **In-store first** — physical-store prices from grocery chains and other sources rank before delivery listings;
-  online alternatives remain available below them. Rimi's in-store Pricelio prices are included alongside its online listings.
+  online alternatives remain available below them. Rimi's in-store Pricelio prices are included alongside its online
+  listings.
 - **Search history** — recent and ⭐ pinned searches with the last best price; suggestions while typing.
   Suggestions open only when editing or pressing ArrowDown, not when focusing an unchanged query or opening results.
   The search field's clear button works on desktop and mobile, keeps the input focused and leaves current results
@@ -57,24 +58,27 @@ source in parallel, streams results back as they arrive and tells you where it's
   available under Any size only. Plans then minimise the total purchase cost including delivery/pickup,
   not the basket's combined €/L. Unavailable sizes are never silently substituted, and partial plans are
   labelled explicitly. Each item is a single expandable card with search-style size chips and quantity
-  controls (minimum one). Store offers use a compact table: bottle/pack volume, bottle/pack price, and a
-  prominent €/L column, with product links on store names and units in the headers rather than every row.
+  controls (minimum one). Search results offer a single query-level Add to basket action for unrestricted
+  comparison, with a compact per-result Add from [store] action for the selected retailer and bottle size; the basket's Store selector can release or change that retailer selection.
+  This constrains the retailer and size, not the exact product listing. Store offers use a compact
+  table: bottle/pack volume, bottle/pack price, and a prominent €/L column, with product links on
+  store names and units in the headers rather than every row.
   Quantities count bottles, or complete packs for multipack offers; each line's
-  entire quantity comes from one store/channel. Line totals, minimum orders and delivery thresholds use
-  the requested quantity. The basket, selected sizes and quantities persist across visits, like search history.
-  Plan cards align item amounts, fulfilment fees and the final store total in one right-hand column,
-  reading top to bottom without repeating the goods subtotal or per-bottle price. Product lines show
+  entire quantity comes from one store. Line totals use the requested quantity. The basket, selected sizes
+  and quantities persist across visits, like search history. Plan cards align item amounts, fulfilment fees and the
+  final store total in one right-hand column, reading top to bottom without repeating the goods subtotal or per-bottle price.
+  Product lines show
   the requested quantity and line total; the offer table keeps per-bottle/pack prices regardless of quantity.
-  Fulfilment labels retain the selected delivery, pickup or in-store route even when its fee is zero.
   The **⋯** actions menu beside Add offers **Expand all**, **Collapse all**, and a separated **Clear basket**.
   Bulk expansion controls affect only item details, not quantities, size selections or purchase plans.
+  Fulfilment labels retain the selected delivery, pickup or in-store route even when its fee is zero.
 - **Caching** — results are cached per source for 12 h (prices don't change often); "Refresh prices" bypasses it.
 
 ## Data sources
 
 | Source | Stores | How |
 | --- | --- | --- |
-| [Pricelio](https://pricelio.app) | Maxima/Barbora, Iki, Promo Cash&Carry, Lidl\*, … | JSON API (online and in-store prices) |
+| [Pricelio](https://pricelio.app) | Maxima/Barbora, Iki, Promo Cash&Carry, Lidl*, … | JSON API (online and in-store prices) |
 | [Rimi](https://www.rimi.lt/e-parduotuve) | Rimi | HTML search page |
 | [Drinkas](https://drinkas.lt) | Drinkas | HTML search page (OpenCart) |
 | [Gėrimas.lt](https://gerimas.lt) | Gėrimas | Shopify `search/suggest.json` |
@@ -85,7 +89,7 @@ source in parallel, streams results back as they arrive and tells you where it's
 | [Prike](https://prikeshop.lt) | Prike | WooCommerce Store API |
 | [Wine Maker](https://winemaker.lt) | Wine Maker | WooCommerce Store API |
 
-\* whatever chains Pricelio happens to cover for a given product. Promo Cash&Carry (epromo.lt) is one of
+* whatever chains Pricelio happens to cover for a given product. Promo Cash&Carry (epromo.lt) is one of
 them, but **only for non-alcoholic items** (tonic, soda) — confirmed it never returns alcohol for this
 chain even though epromo.lt does stock spirits; see the "revisit later" list below.
 

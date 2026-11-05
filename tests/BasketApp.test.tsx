@@ -139,9 +139,13 @@ describe('BasketApp', () => {
     readyOffers()
     basket.stream['Amaro Averna'].offers = [{ ...offer(1, price), storeId, channel }]
     render(<BasketApp />)
+
     const order = screen.getByRole('region', { name: /order$/ })
     expect(within(order).getByText(label)).toBeTruthy()
-    expect(within(order).getAllByRole('definition').map((value) => value.textContent)).toEqual(['€0.00', `€${price.toFixed(2)}`])
+    expect(within(order).getAllByRole('definition').map((value) => value.textContent)).toEqual([
+      '€0.00',
+      `€${price.toFixed(2)}`,
+    ])
   })
 
   it('keeps search links inside each expandable card and removes the introductory text', async () => {
@@ -198,6 +202,43 @@ describe('BasketApp', () => {
     await user.click(decrease)
     expect(screen.getAllByText('€28.98')).toHaveLength(2)
     expect(decrease.hasAttribute('disabled')).toBe(true)
+  })
+
+  it('restricts candidates to a selected store and lets the user release that lock', async () => {
+    const user = userEvent.setup()
+    basket.items = [{ id: 'item-1', query: 'Amaro Averna', volumeL: 1, storeId: 'drinkas' }]
+    basket.stream = {
+      'Amaro Averna': {
+        query: 'Amaro Averna',
+        offers: [
+          offer(1, 30),
+          { ...offer(1, 19), storeId: 'gerimas', storeName: 'Gėrimas.lt', sourceId: 'gerimas' },
+          { ...offer(1, 10), storeId: 'rimi', storeName: 'Rimi', sourceId: 'rimi', title: 'Unrelated product 1L' },
+          { ...offer(1, 10), storeId: 'amberdrinks', storeName: 'Amber Drinks', sourceId: 'amberdrinks', inStock: false },
+          { ...offer(0.7, 10), storeId: 'balticxl', storeName: 'Baltic XL', sourceId: 'balticxl' },
+        ],
+        done: true,
+        error: null,
+      },
+    }
+    render(<BasketApp />)
+
+    expect(screen.getByText(/Drinkas only/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Options for Amaro Averna' }))
+    const storeSelect = screen.getByRole('combobox', { name: 'Store for Amaro Averna' })
+    expect([...storeSelect.querySelectorAll('option')].map((option) => option.textContent)).toEqual([
+      'Any store',
+      'Drinkas',
+      'Gėrimas.lt',
+    ])
+    expect(within(screen.getByRole('table', { name: 'Store offers' })).queryByText('Gėrimas.lt')).toBeNull()
+
+    await user.selectOptions(storeSelect, '')
+
+    expect(within(screen.getByRole('table', { name: 'Store offers' })).getByRole('row', { name: /Gėrimas\.lt/ })).toBeTruthy()
+    expect(basket.update.mock.lastCall?.[0](basket.items)).toEqual([
+      { id: 'item-1', query: 'Amaro Averna', volumeL: 1 },
+    ])
   })
 
   it('restores a saved quantity and removes a complete card', async () => {

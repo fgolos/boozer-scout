@@ -1,5 +1,6 @@
 import { parseQuery } from '@/lib/match'
 import { DEFAULT_RANK_OPTIONS, heatColor, priceHeat, rankOffers, shippingFor } from '@/lib/scoring'
+import { STORES } from '@/lib/stores'
 import type { Offer } from '@/lib/types'
 
 const offer = (o: Partial<Offer>): Offer => ({
@@ -205,6 +206,17 @@ describe('rankOffers', () => {
       expect(maxima.fulfilment).toBe('pickup')
       expect(maxima.effectiveTotal).toBe(25)
       expect(maxima.belowMinOrder).toBeNull()
+    })
+
+    it('records Prike walk-in access and free pickup in Vilnius', () => {
+      expect(STORES.prike.channels).toEqual(['online', 'offline'])
+      const prike = rankOffers(
+        [offer({ storeId: 'prike', price: 25 })],
+        q,
+        { ...DEFAULT_RANK_OPTIONS, city: 'Vilnius' },
+      ).exact[0]
+      expect(prike.fulfilment).toBe('pickup')
+      expect(prike.effectiveTotal).toBe(25)
     })
 
     it('does not count pickup in another city, but reports where it is', () => {

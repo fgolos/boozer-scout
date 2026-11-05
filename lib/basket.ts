@@ -25,21 +25,32 @@ export type BasketItemCandidates = {
   quantity: number
   /** Available in-stock bottle sizes before applying the item's size selection. */
   sizes: number[]
-  /** Best shelf price per litre per store+channel, sorted by unit price then purchase price. */
+  /** Best offer per eligible store route, sorted by unit price then purchase price. */
   candidates: BasketCandidate[]
 }
 
 /** Online and offline offers from the same retailer (e.g. Maxima's webshop vs its shelf price) are different fulfilments. */
 const storeKey = (storeId: string, channel: Channel) => `${storeId}|${channel}`
 
-/** Picks the best-value in-stock offer per store+channel, respecting an explicit bottle size. */
-export function matchCandidates(query: string, offers: Offer[], volumeL: number | null = null, quantity = 1): BasketItemCandidates {
-  const ranked = rankOffers(offers.filter((o) => o.inStock), parseQuery(query), {
+/** Prefers an observed shelf price per store; otherwise keeps the online route, respecting store and size selections. */
+export function matchCandidates(
+  query: string,
+  offers: Offer[],
+  volumeL: number | null = null,
+  quantity = 1,
+  storeId?: string,
+): BasketItemCandidates {
+  const ranked = rankOffers(offers.filter((o) => o.inStock && (!storeId || o.storeId === storeId)), parseQuery(query), {
     ...DEFAULT_RANK_OPTIONS,
     sizeFilter: volumeL == null ? [] : [volumeL],
   })
+  const storesWithShelfPrice = new Set(
+    ranked.exact.filter((o) => o.channel === 'offline').map((o) => o.storeId),
+  )
   const byStoreChannel = new Map<string, RankedOffer>()
   for (const o of ranked.exact) {
+    // Keep an online observation eligible only when no matching shelf price is available.
+    if (o.channel === 'online' && storesWithShelfPrice.has(o.storeId)) continue
     const key = storeKey(o.storeId, o.channel)
     const prev = byStoreChannel.get(key)
     const unitPrice = o.shelfPerL ?? Infinity

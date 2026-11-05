@@ -93,7 +93,7 @@ export type BasketStoreAllocation = {
   subtotal: number
   fee: number
   /** 'store' = walk-in offline purchase (no delivery concept, no fee ever). */
-  feeMode: 'free' | 'pickup' | 'delivery' | 'store'
+  feeMode: 'pickup' | 'delivery' | 'store'
   total: number
 }
 

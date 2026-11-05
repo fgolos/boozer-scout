@@ -1,15 +1,15 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import CitySelect from '@/components/CitySelect'
+import Dropdown from '@/components/Dropdown'
 import { filterPill } from '@/components/controls'
-import { Badge, ExternalLinkIcon, fulfilmentIcon } from '@/components/OfferCard'
+import { ExternalLinkIcon, fulfilmentIcon } from '@/components/OfferCard'
 import EmptyState from '@/components/EmptyState'
 import ErrorAlert from '@/components/ErrorAlert'
 import { matchCandidates, optimizeBasket, type BasketCandidate } from '@/lib/basket'
 import { addBasketItem, removeBasketItem } from '@/lib/basketList'
 import { formatVolume } from '@/lib/normalize'
-import { DEFAULT_RANK_OPTIONS, formatEur } from '@/lib/scoring'
+import { formatEur } from '@/lib/scoring'
 import { useBasketList } from '@/lib/useBasketList'
 import { useBasketStream } from '@/lib/useBasketStream'
 import { usePrefs } from '@/lib/usePrefs'
@@ -23,10 +23,9 @@ function planLabel(plan: BasketPlan, index: number, cheapest: BasketPlan): strin
 }
 
 const feeLabel = (a: BasketStoreAllocation) => {
-  if (a.feeMode === 'store') return 'in store'
-  if (a.feeMode === 'free') return 'free'
-  if (a.feeMode === 'pickup') return `pickup ${formatEur(a.fee)}`
-  return `delivery ${formatEur(a.fee)}`
+  if (a.feeMode === 'store') return 'In store'
+  if (a.feeMode === 'pickup') return 'Pickup'
+  return 'Delivery'
 }
 
 /** Links to the item's own product/search page when known, falling back to the store's homepage; plain text if neither is known. */
@@ -36,15 +35,15 @@ function ItemLink({ item, homepage, storeName }: { item: BasketLineItem; homepag
   const label = `Open ${storeName} ${kind === 'product' ? 'product page' : kind === 'search' ? 'search results' : 'website'} (opens in a new tab)`
   const content = (
     <>
-      <span className="truncate">
-        {item.quantity > 1 && <span className="font-medium">{item.quantity} × </span>}
-        {item.query}
-        {item.volumeL != null && <span className="text-gray-400"> · {formatVolume(item.volumeL, item.packCount)}</span>}
+      <span className="min-w-0 inline-flex items-baseline gap-1">
+        <span className="truncate">
+          {item.quantity > 1 && <span className="font-medium">{item.quantity} × </span>}
+          {item.query}
+          {item.volumeL != null && <span className="text-gray-400"> · {formatVolume(item.volumeL, item.packCount)}</span>}
+        </span>
+        {destination && <span className="shrink-0 self-center text-gray-400"><ExternalLinkIcon /></span>}
       </span>
-      <span className="font-mono shrink-0 flex flex-col items-end">
-        <span className="inline-flex items-center gap-1">{formatEur(item.lineTotal)} {destination && <ExternalLinkIcon />}</span>
-        {item.quantity > 1 && <span className="text-xs text-gray-400">{formatEur(item.price)} each</span>}
-      </span>
+      <span className="font-mono tabular-nums shrink-0">{formatEur(item.lineTotal)}</span>
     </>
   )
   if (!destination) return <div className="flex justify-between gap-2 text-sm text-gray-600">{content}</div>
@@ -65,19 +64,20 @@ function ItemLink({ item, homepage, storeName }: { item: BasketLineItem; homepag
 function PlanCard({ plan, label }: { plan: BasketPlan; label: string }) {
   return (
     <article className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-      <header className="flex items-center justify-between px-4 py-2.5 bg-indigo-50 border-b border-indigo-100">
-        <div>
+      <header className="flex items-center justify-between gap-3 px-4 py-2.5 bg-indigo-50 border-b border-indigo-100">
+        <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <p className="text-xs font-semibold uppercase tracking-wide text-indigo-500">{label}</p>
-          <p className="text-lg font-bold text-indigo-900">{formatEur(plan.total)}</p>
+          <span className="text-xs text-indigo-500 whitespace-nowrap">
+            ·{' '}
+            {plan.storeCount} {plan.storeCount === 1 ? 'store' : 'stores'}
+          </span>
         </div>
-        <Badge tone={plan.storeCount === 1 ? 'green' : 'indigo'}>
-          {plan.storeCount} {plan.storeCount === 1 ? 'store' : 'stores'}
-        </Badge>
+        <p className="shrink-0 text-right font-mono tabular-nums text-lg font-bold text-indigo-900">{formatEur(plan.total)}</p>
       </header>
       <div className="divide-y divide-gray-100">
         {plan.allocations.map((a) => (
-          <div key={`${a.storeId}|${a.channel}`} className="px-4 py-3">
-            <div className="flex items-baseline justify-between">
+          <section key={`${a.storeId}|${a.channel}`} aria-label={`${a.storeName} order`} className="px-4 py-3">
+            <div className="flex items-baseline">
               {a.homepage ? (
                 <a href={a.homepage} target="_blank" rel="noopener noreferrer" className="font-semibold text-sm text-indigo-600 hover:underline">
                   {a.storeName} <ExternalLinkIcon />
@@ -85,7 +85,6 @@ function PlanCard({ plan, label }: { plan: BasketPlan; label: string }) {
               ) : (
                 <h3 className="font-semibold text-sm text-gray-600">{a.storeName}</h3>
               )}
-              <span className="text-sm font-mono">{formatEur(a.total)}</span>
             </div>
             <ul className="mt-1 space-y-0.5">
               {a.items.map((item) => (
@@ -94,10 +93,17 @@ function PlanCard({ plan, label }: { plan: BasketPlan; label: string }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-1 text-xs text-gray-400">
-              subtotal {formatEur(a.subtotal)} + {fulfilmentIcon(a.feeMode === 'store' ? 'store' : a.feeMode === 'pickup' ? 'pickup' : 'delivery')} {feeLabel(a)}
-            </p>
-          </div>
+            <dl className="mt-2 text-sm">
+              <div className="flex items-baseline justify-end gap-3 text-xs text-gray-500">
+                <dt>{feeLabel(a)}</dt>
+                <dd className="font-mono tabular-nums">{formatEur(a.fee)}</dd>
+              </div>
+              <div className="mt-1.5 flex items-baseline justify-end gap-3 border-t border-gray-100 pt-1.5 font-semibold text-gray-900">
+                <dt>Store total</dt>
+                <dd className="font-mono tabular-nums">{formatEur(a.total)}</dd>
+              </div>
+            </dl>
+          </section>
         ))}
       </div>
     </article>
@@ -105,7 +111,7 @@ function PlanCard({ plan, label }: { plan: BasketPlan; label: string }) {
 }
 
 /** Every store+channel that carries this item, so switching the chosen allocation isn't a black box. */
-function OtherStores({ candidates, quantity }: { candidates: BasketCandidate[]; quantity: number }) {
+function OtherStores({ candidates }: { candidates: BasketCandidate[] }) {
   if (candidates.length === 0) return null
   return (
     <table aria-label="Store offers" className="w-full text-sm text-gray-600">
@@ -113,7 +119,7 @@ function OtherStores({ candidates, quantity }: { candidates: BasketCandidate[]; 
         <tr className="border-b border-gray-100 text-[11px] text-gray-500">
           <th scope="col" className="pb-1 text-left font-medium">Store</th>
           <th scope="col" className="pb-1 pl-2 text-right font-medium">Volume</th>
-          <th scope="col" className="pb-1 pl-2 text-right font-medium whitespace-nowrap">{quantity > 1 ? 'Total, €' : 'Price, €'}</th>
+          <th scope="col" className="pb-1 pl-2 text-right font-medium whitespace-nowrap">Price, €</th>
           <th scope="col" className="pb-1 pl-2 text-right font-semibold text-gray-900">€/L</th>
         </tr>
       </thead>
@@ -131,13 +137,12 @@ function OtherStores({ candidates, quantity }: { candidates: BasketCandidate[]; 
                 ) : store}
               </th>
               <td className="py-1 pl-2 text-right text-xs text-gray-500 whitespace-nowrap">
-                {formatVolume(c.volumeL, c.packCount * quantity)}
+                {formatVolume(c.volumeL, c.packCount)}
               </td>
               <td
                 className="py-1 pl-2 text-right text-xs font-mono tabular-nums whitespace-nowrap"
-                title={quantity > 1 ? `${quantity} × ${formatEur(c.price)}` : undefined}
               >
-                {formatEur(Math.round(c.price * quantity * 100) / 100).replace('€', '')}
+                {formatEur(c.price).replace('€', '')}
               </td>
               <td className="py-1 pl-2 text-right font-mono tabular-nums font-bold text-gray-900 whitespace-nowrap">
                 {formatEur(c.pricePerL).replace('€', '')}
@@ -153,7 +158,7 @@ function OtherStores({ candidates, quantity }: { candidates: BasketCandidate[]; 
 export default function BasketApp() {
   const [items, updateItems] = useBasketList()
   const [input, setInput] = useState('')
-  const [prefs, updatePrefs] = usePrefs()
+  const [prefs] = usePrefs()
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
 
   const queries = useMemo(() => items.map((i) => i.query), [items])
@@ -220,16 +225,36 @@ export default function BasketApp() {
         >
           Add
         </button>
+        {items.length > 0 && (
+          <Dropdown label="Basket actions" closeOnSelect trigger={<span className="text-xl leading-none" aria-hidden="true">⋯</span>}>
+            <div className="flex min-w-36 flex-col">
+              <button
+                type="button"
+                disabled={items.every((item) => expanded.has(item.query))}
+                onClick={() => setExpanded(new Set(queries))}
+                className="rounded-lg px-2 py-2 text-left text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent"
+              >
+                Expand all
+              </button>
+              <button
+                type="button"
+                disabled={!items.some((item) => expanded.has(item.query))}
+                onClick={() => setExpanded(new Set())}
+                className="rounded-lg px-2 py-2 text-left text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent"
+              >
+                Collapse all
+              </button>
+              <div className="my-1 border-t border-gray-100" />
+              <button type="button" onClick={clearBasket} className="rounded-lg px-2 py-2 text-left text-red-600 hover:bg-red-50">
+                Clear basket
+              </button>
+            </div>
+          </Dropdown>
+        )}
       </form>
 
       {items.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-center justify-end gap-2">
-            <CitySelect options={{ ...DEFAULT_RANK_OPTIONS, city: prefs.city }} onChange={(o) => updatePrefs({ city: o.city })} />
-            <button type="button" onClick={clearBasket} className="text-xs text-gray-400 hover:text-red-500">
-              Clear basket
-            </button>
-          </div>
           <ul className="space-y-2">
             {items.map((item) => {
               const s = stream[item.query]
@@ -313,7 +338,7 @@ export default function BasketApp() {
                         </svg>
                       </a>
                     </div>
-                    <OtherStores candidates={matched?.candidates ?? []} quantity={quantity} />
+                    <OtherStores candidates={matched?.candidates ?? []} />
                     {matched?.candidates.length === 0 && s?.done && (
                       <p className="text-sm text-amber-700">
                         {item.volumeL != null ? `No in-stock offers for ${formatVolume(item.volumeL)}. Choose another size or Any size.` : 'No in-stock offers found.'}

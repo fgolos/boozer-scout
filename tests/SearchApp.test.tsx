@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SearchApp from '@/components/SearchApp'
+import Settings from '@/components/Settings'
 import { dismiss, DISMISSED_KEY } from '@/lib/dismissed'
 import { hideKeyword, HIDDEN_KEYWORDS_KEY } from '@/lib/hiddenKeywords'
 import { HISTORY_KEY, recordSearch, togglePin } from '@/lib/history'
@@ -48,7 +49,7 @@ function seedHidden(query = 'Campari') {
 }
 
 function renderSearch() {
-  const result = render(<SearchApp />)
+  const result = render(<><Settings /><SearchApp /></>)
   act(() => window.dispatchEvent(new Event('storage')))
   return result
 }
@@ -366,6 +367,7 @@ describe('Offer fulfilment badges', () => {
   it('keeps unknown delivery fees explicitly estimated when included', async () => {
     stream([{ ...bottle, storeId: 'balticxl', storeName: 'Baltic XL' }])
     renderSearch()
+    await userEvent.click(screen.getByLabelText('Settings'))
     await userEvent.selectOptions(screen.getAllByRole('combobox', { name: 'My city' })[0], 'Kaunas')
     await userEvent.click(screen.getAllByRole('switch', { name: 'Include delivery cost' })[0])
 
@@ -376,6 +378,7 @@ describe('Offer fulfilment badges', () => {
     stream([{ ...bottle, storeId: 'rimi', storeName: 'Rimi' }])
     const { container } = renderSearch()
     const card = container.querySelector('article')!
+    await userEvent.click(screen.getByLabelText('Settings'))
     await userEvent.selectOptions(screen.getAllByRole('combobox', { name: 'My city' })[0], 'Vilnius')
     await userEvent.click(screen.getAllByRole('switch', { name: 'Include delivery cost' })[0])
 
@@ -477,6 +480,7 @@ describe('Shopping copy', () => {
       sources: [{ id: 'drinkas', name: 'Drinkas', status: 'ok', count: 1, cached: false }],
     })
     renderSearch()
+    await userEvent.click(screen.getByLabelText('Settings'))
     await userEvent.selectOptions(screen.getAllByRole('combobox', { name: 'My city' })[0], 'Klaipėda')
 
     expect(screen.getByText(/delivery fees are estimates; confirm at checkout/)).toBeTruthy()

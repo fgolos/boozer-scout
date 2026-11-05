@@ -66,7 +66,7 @@ export function matchCandidates(query: string, offers: Offer[], volumeL: number 
   return { query, quantity, candidates, sizes: ranked.sizes }
 }
 
-export type StoreFee = { fee: number; mode: 'free' | 'pickup' | 'delivery' | 'store' }
+export type StoreFee = { fee: number; mode: BasketStoreAllocation['feeMode'] }
 
 /**
  * Cheapest way to fulfil `subtotal` worth of goods from one store: courier or, when cheaper and
@@ -98,9 +98,9 @@ export function storeFee(storeId: string, subtotal: number, city: string | null,
   }
 
   if (pickupFee != null && (delivery == null || pickupFee <= delivery)) {
-    return { fee: pickupFee, mode: pickupFee === 0 ? 'free' : 'pickup' }
+    return { fee: pickupFee, mode: 'pickup' }
   }
-  if (delivery != null) return { fee: delivery, mode: delivery === 0 ? 'free' : 'delivery' }
+  if (delivery != null) return { fee: delivery, mode: 'delivery' }
   return null
 }
 
@@ -121,7 +121,7 @@ function planFor(items: BasketItemCandidates[], assignment: BasketCandidate[], c
         items: [],
         subtotal: 0,
         fee: 0,
-        feeMode: 'free',
+        feeMode: candidate.channel === 'offline' ? 'store' : 'delivery',
         total: 0,
       } as BasketStoreAllocation)
     entry.items.push({

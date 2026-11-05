@@ -11,6 +11,7 @@ const basket = vi.hoisted(() => ({
     { id: 'item-2', query: 'Amaro & Averna' },
   ] as BasketListItem[],
   stream: {} as Record<string, BasketItemState>,
+  city: null as string | null,
   update: vi.fn<(update: (list: BasketListItem[]) => BasketListItem[]) => void>(),
 }))
 
@@ -29,7 +30,7 @@ vi.mock('@/lib/useBasketList', async () => {
 vi.mock('@/lib/useBasketStream', () => ({ useBasketStream: () => basket.stream }))
 vi.mock('@/lib/usePrefs', () => ({
   CITIES: ['Vilnius'],
-  usePrefs: () => [{ city: null }, vi.fn()],
+  usePrefs: () => [{ city: basket.city }, vi.fn()],
 }))
 
 afterEach(cleanup)
@@ -40,6 +41,7 @@ beforeEach(() => {
     { id: 'item-2', query: 'Amaro & Averna' },
   ]
   basket.stream = {}
+  basket.city = null
   basket.update.mockClear()
 })
 
@@ -72,6 +74,76 @@ const readyOffers = () => {
 }
 
 describe('BasketApp', () => {
+  it('expands and collapses all item details, closes actions and leaves basket preferences untouched', async () => {
+    const user = userEvent.setup()
+    render(<BasketApp />)
+    const actions = screen.getByRole('button', { name: 'Basket actions' })
+    const options = screen.getAllByRole('button', { name: /^Options for/ })
+    await user.click(actions)
+    expect(screen.getByRole('button', { name: 'Collapse all' }).hasAttribute('disabled')).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Expand all' }))
+    expect(options.every((button) => button.getAttribute('aria-expanded') === 'true')).toBe(true)
+    expect(actions.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(actions)
+    await user.click(actions)
+    expect(screen.getByRole('button', { name: 'Expand all' }).hasAttribute('disabled')).toBe(true)
+    await user.keyboard('{Escape}')
+    await user.click(options[0])
+    await user.click(actions)
+    expect(screen.getByRole('button', { name: 'Expand all' }).hasAttribute('disabled')).toBe(false)
+    expect(screen.getByRole('button', { name: 'Collapse all' }).hasAttribute('disabled')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Collapse all' }))
+    expect(options.every((button) => button.getAttribute('aria-expanded') === 'false')).toBe(true)
+    expect(actions.getAttribute('aria-expanded')).toBe('false')
+    expect(basket.update).not.toHaveBeenCalled()
+  })
+
+  it('hides city controls and puts clearing behind basket actions beside Add', async () => {
+    const user = userEvent.setup()
+    render(<BasketApp />)
+    expect(screen.queryByRole('combobox', { name: 'My city' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Clear basket' })).toBeNull()
+    await user.click(screen.getByLabelText('Basket actions'))
+    await user.click(screen.getByRole('button', { name: 'Clear basket' }))
+    expect(screen.getByText('Your basket is empty')).toBeTruthy()
+    expect(screen.queryByLabelText('Basket actions')).toBeNull()
+  })
+
+  it('shows item prices, fulfilment fee and store total in checkout order without a repeated subtotal', () => {
+    basket.items = [{ id: 'item-1', query: 'Amaro Averna' }, { id: 'item-2', query: 'Campari' }]
+    readyOffers()
+    basket.stream.Campari = {
+      query: 'Campari',
+      offers: [{ ...offer(1, 20), title: 'Campari 1L' }],
+      done: true,
+      error: null,
+    }
+    render(<BasketApp />)
+    const order = screen.getByRole('region', { name: 'Drinkas order' })
+    const lines = within(order).getAllByRole('listitem')
+    expect(lines.map((line) => line.textContent)).toEqual(['Amaro Averna · 1 L€30.39', 'Campari · 1 L€20.00'])
+    expect(within(order).getAllByRole('term').map((term) => term.textContent)).toEqual(['Delivery', 'Store total'])
+    expect(within(order).getAllByRole('definition').map((value) => value.textContent)).toEqual(['€4.99', '€55.38'])
+    expect(order.textContent).not.toContain('subtotal')
+    expect(order.textContent?.indexOf('Delivery')).toBeGreaterThan(order.textContent?.indexOf('Campari') ?? 0)
+    expect(within(order).getByText('€55.38').className).toContain('tabular-nums')
+  })
+
+  it.each([
+    { storeId: 'gerimas', price: 80, channel: 'online' as const, city: null, label: 'Delivery' },
+    { storeId: 'amberdrinks', price: 20, channel: 'online' as const, city: 'Vilnius', label: 'Pickup' },
+    { storeId: 'drinkas', price: 20, channel: 'offline' as const, city: null, label: 'In store' },
+  ])('shows a zero fulfilment fee accurately for $label', ({ storeId, price, channel, city, label }) => {
+    basket.city = city
+    basket.items = [{ id: 'item-1', query: 'Amaro Averna' }]
+    readyOffers()
+    basket.stream['Amaro Averna'].offers = [{ ...offer(1, price), storeId, channel }]
+    render(<BasketApp />)
+    const order = screen.getByRole('region', { name: /order$/ })
+    expect(within(order).getByText(label)).toBeTruthy()
+    expect(within(order).getAllByRole('definition').map((value) => value.textContent)).toEqual(['€0.00', `€${price.toFixed(2)}`])
+  })
+
   it('keeps search links inside each expandable card and removes the introductory text', async () => {
     const user = userEvent.setup()
     render(<BasketApp />)
@@ -105,7 +177,7 @@ describe('BasketApp', () => {
     expect(options.getAttribute('aria-expanded')).toBe('false')
     expect(screen.getByLabelText('Quantity of Amaro Averna').textContent).toBe('2')
     expect(screen.getAllByText('€65.77')).toHaveLength(2)
-    expect(screen.getByText('€30.39 each')).toBeTruthy()
+    expect(screen.queryByText(/ each$/)).toBeNull()
     expect(within(screen.getByRole('link', { name: 'Open Drinkas product page (opens in a new tab)' })).getByText('€60.78')).toBeTruthy()
     expect(basket.update.mock.lastCall?.[0](basket.items)).toEqual([
       { id: 'item-1', query: 'Amaro Averna', volumeL: 1, quantity: 2 },
@@ -114,13 +186,13 @@ describe('BasketApp', () => {
     const sizes = screen.getByRole('group', { name: 'Bottle size for Amaro Averna' })
     const selected = within(sizes).getByRole('button', { name: '1 L' })
     const table = screen.getByRole('table', { name: 'Store offers' })
-    expect(within(table).getByRole('columnheader', { name: 'Total, €' })).toBeTruthy()
+    expect(within(table).getByRole('columnheader', { name: 'Price, €' })).toBeTruthy()
     const row = within(table).getByRole('row', { name: /Drinkas/ })
-    expect(within(row).getByRole('cell', { name: '60.78' })).toBeTruthy()
-    expect(within(row).getByRole('cell', { name: '2×1 L' })).toBeTruthy()
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['1 L', '30.39', '30.39'])
     expect(selected.className).toContain('bg-indigo-600 border-indigo-600 text-white')
     expect(within(sizes).getByRole('button', { name: '700 ml' }).className).toContain('bg-white border-gray-200')
     await user.click(within(sizes).getByRole('button', { name: '700 ml' }))
+    expect(within(table).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['700 ml', '23.99', '34.27'])
     expect(screen.getByLabelText('Quantity of Amaro Averna').textContent).toBe('2')
     expect(screen.getAllByText('€52.97')).toHaveLength(2)
     await user.click(decrease)

@@ -34,7 +34,9 @@ source in parallel, streams results back as they arrive and tells you where it's
 - **Comparison controls** — size chips, €/litre or €/bottle, and toggle delivery costs on or off.
   With delivery enabled, both prices include the applicable delivery or local pickup fee; fulfilment chips
   identify included delivery fees rather than suggesting another charge. In-store prices stay unchanged.
-- **Pickup aware** — set your city (📍, default Vilnius, remembered). Where a shop has a click & collect point in
+- **Pickup aware** — set your city in the shared header's **Settings** menu (default Vilnius, remembered).
+  The preference applies to search and basket without a city picker in either page's controls.
+  Where a shop has a click & collect point in
   your city (e.g. IKI, Maxima/Barbora, Baltic XL, Rimi, Bottlery, Amber Drinks) the free pickup is used for ranking;
   pickup elsewhere is shown ("free pickup only in Kaunas") but not counted. Where there is no pickup point in your
   city, courier delivery costs are used for online offers. Local pickup badges stay concise ("free pickup");
@@ -55,11 +57,17 @@ source in parallel, streams results back as they arrive and tells you where it's
   available under Any size only. Plans then minimise the total purchase cost including delivery/pickup,
   not the basket's combined €/L. Unavailable sizes are never silently substituted, and partial plans are
   labelled explicitly. Each item is a single expandable card with search-style size chips and quantity
-  controls (minimum one). Store offers use a compact table: volume, price (or quantity total), and a
+  controls (minimum one). Store offers use a compact table: bottle/pack volume, bottle/pack price, and a
   prominent €/L column, with product links on store names and units in the headers rather than every row.
   Quantities count bottles, or complete packs for multipack offers; each line's
   entire quantity comes from one store/channel. Line totals, minimum orders and delivery thresholds use
   the requested quantity. The basket, selected sizes and quantities persist across visits, like search history.
+  Plan cards align item amounts, fulfilment fees and the final store total in one right-hand column,
+  reading top to bottom without repeating the goods subtotal or per-bottle price. Product lines show
+  the requested quantity and line total; the offer table keeps per-bottle/pack prices regardless of quantity.
+  Fulfilment labels retain the selected delivery, pickup or in-store route even when its fee is zero.
+  The **⋯** actions menu beside Add offers **Expand all**, **Collapse all**, and a separated **Clear basket**.
+  Bulk expansion controls affect only item details, not quantities, size selections or purchase plans.
 - **Caching** — results are cached per source for 12 h (prices don't change often); "Refresh prices" bypasses it.
 
 ## Data sources

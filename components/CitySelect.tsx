@@ -8,7 +8,7 @@ type Props = {
   onChange: (next: RankOptions) => void
 }
 
-/** Home-city picker — a separate flex item so it can sit right beside the results count and wrap independently. */
+/** Shared home-city preference, used for pickup-aware price comparisons. */
 export default function CitySelect({ options, onChange }: Props) {
   return (
     <label

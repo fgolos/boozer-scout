@@ -108,18 +108,18 @@ describe('storeFee', () => {
 
   it('waives the fee once the subtotal clears freeOver', () => {
     expect(storeFee('gerimas', 20, null, 'online')).toEqual({ fee: 4.99, mode: 'delivery' })
-    expect(storeFee('gerimas', 80, null, 'online')).toEqual({ fee: 0, mode: 'free' })
+    expect(storeFee('gerimas', 80, null, 'online')).toEqual({ fee: 0, mode: 'delivery' })
   })
 
   it('prefers free pickup over courier when the store has one in the user’s city', () => {
-    expect(storeFee('amberdrinks', 20, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'free' })
+    expect(storeFee('amberdrinks', 20, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'pickup' })
     expect(storeFee('amberdrinks', 20, 'Kaunas', 'online')).toEqual({ fee: 5, mode: 'delivery' })
   })
 
   it('returns null when no fulfilment route meets the store’s minimum order', () => {
     // Baltic XL requires a €50 order for both courier and pickup.
     expect(storeFee('balticxl', 29.99, 'Vilnius', 'online')).toBeNull()
-    expect(storeFee('balticxl', 55, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'free' })
+    expect(storeFee('balticxl', 55, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'pickup' })
   })
 })
 

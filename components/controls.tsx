@@ -1,9 +1,13 @@
 'use client'
 
+export const selectedFilterClasses = 'bg-indigo-200 border-indigo-300 text-indigo-900'
+
 export const filterPill = (active: boolean) =>
   `px-3 py-1 rounded-full text-xs font-medium border transition ${
-    active ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-200 text-gray-600 hover:border-indigo-300'
-  }`
+    active
+      ? `${selectedFilterClasses} hover:bg-indigo-300`
+      : 'bg-white border-gray-200 text-gray-600 hover:border-indigo-300'
+  } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 focus-visible:ring-offset-1`
 
 const segPill = (active: boolean) =>
   `px-3 py-1 rounded-full text-xs font-medium transition ${

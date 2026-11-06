@@ -12,7 +12,7 @@ type Props = {
   onDismiss?: (offer: RankedOffer) => void
   onHideWord?: (word: string) => void
   getHideWordCount: (word: string) => number
-  onAddAndLock?: (offer: RankedOffer) => void
+  onAddToBasket?: (offer: RankedOffer) => void
 }
 
 export function Badge({ children, tone = 'gray' }: { children: React.ReactNode; tone?: 'gray' | 'green' | 'amber' | 'red' | 'indigo' }) {
@@ -116,7 +116,7 @@ export default function OfferCard({
   onDismiss,
   onHideWord,
   getHideWordCount,
-  onAddAndLock,
+  onAddToBasket,
 }: Props) {
   const perL = options.includeShipping ? o.effectivePerL : o.shelfPerL
   const bottleTotal = options.includeShipping ? o.effectiveTotal : o.price
@@ -168,16 +168,19 @@ export default function OfferCard({
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {!o.inStock && <Badge tone="red">out of stock</Badge>}
-            {onAddAndLock && (
+            {onAddToBasket && (
               <button
                 type="button"
-                onClick={() => onAddAndLock(o)}
-                disabled={o.volumeL == null}
-                title={o.volumeL == null ? 'Bottle size is unavailable for this result' : `Add to basket from ${o.storeName}, limited to ${formatVolume(o.volumeL)}`}
-                aria-label={`Add ${o.title} to basket from ${o.storeName}${o.volumeL == null ? '' : ` · ${formatVolume(o.volumeL)}`}`}
-                className="rounded-md border border-gray-200 px-2 py-0.5 text-[11px] leading-[15px] font-medium text-gray-500 hover:border-indigo-300 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => onAddToBasket(o)}
+                title="Add with this size and store selected"
+                aria-label={`Add ${o.title} from ${o.storeName} to basket`}
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-indigo-50 hover:text-indigo-700 focus-visible:bg-indigo-50 focus-visible:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
               >
-                Add {o.volumeL == null ? '' : `${formatVolume(o.volumeL)} `}from {o.storeName}
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                  <path d="M2.5 4h2l2.25 11.25a1.5 1.5 0 0 0 1.47 1.21h8.34a1.5 1.5 0 0 0 1.45-1.11L19.5 8H5.2" />
+                  <circle cx="8.5" cy="19.5" r="1" />
+                  <circle cx="17" cy="19.5" r="1" />
+                </svg>
               </button>
             )}
             {onDismiss && (
@@ -186,9 +189,9 @@ export default function OfferCard({
                 onClick={() => onDismiss(o)}
                 title="Hide this result"
                 aria-label="Hide this result"
-                className="shrink-0 w-5 h-5 flex items-center justify-center rounded-full text-gray-300 leading-[21px] hover:text-gray-500 hover:bg-gray-100 transition"
+                className="shrink-0 w-5 h-5 flex items-center justify-center rounded-full text-gray-300 leading-[21px] transition-colors hover:text-red-600 focus-visible:text-red-600 focus-visible:outline-none"
               >
-                ✕
+                <span className="-translate-y-px">✕</span>
               </button>
             )}
           </div>

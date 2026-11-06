@@ -65,12 +65,21 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
   available under Any size only. Plans then minimise the total purchase cost including delivery/pickup,
   not the basket's combined €/L. Unavailable sizes are never silently substituted, and partial plans are
   labelled explicitly. Each item is a single expandable card with search-style size chips and quantity
-  controls (minimum one). The query-level Add to basket action compares all stores and keeps all selected
-  sizes (e.g. **700 ml / 1 L**); Any size leaves sizes unrestricted. Multiple sizes use the same best shelf
-  €/L selection per store as Any size, but only among the allowed sizes. Saved selections survive reloads,
-  and unavailable sizes are retained rather than silently substituted.
-  A compact per-result Add from [store] action selects that retailer and bottle size; the basket's Store selector can release or change that retailer selection.
-  This constrains the retailer and size, not the exact product listing. Store offers use a compact
+  controls (minimum one). Flexible size chips keep all selected sizes (e.g. **700 ml / 1 L**); Any size
+  leaves sizes unrestricted. Multiple sizes use the same best shelf €/L selection per store as Any size,
+  but only among the allowed sizes. Saved selections survive reloads, and unavailable sizes are retained
+  rather than silently substituted.
+  Search and basket text-entry actions compare matching products across stores and sizes (or the selected flexible size set).
+  Search results use a compact cart button to add the product shown on that card; its accessible label names the product and store.
+  It adds the current search query as a flexible basket item, preselecting the clicked retailer and known bottle size.
+  Those preferences remain editable through the basket's size chips and store dropdown; an unknown size leaves size
+  unrestricted. Matching uses the query within the selected size/store preferences rather than locking the clicked
+  listing's identity, and unavailable preferences are not relaxed automatically. Basket summaries use a consistent
+  size · store label, show the name of a sole matching store, and visually select a sole size without saving a
+  constraint. They omit Any size/Any store choices when only one matching option is available. Existing exact
+  selections migrate to flexible preferences while preserving their query, quantity, retailer and size constraints;
+  missing retailer/size preferences default to the recorded origin and product volume. Plan lines use the selected
+  offer's actual product title. Store offers use a compact
   table: bottle/pack volume, bottle/pack price, and a prominent €/L column, with product links on
   store names and units in the headers rather than every row.
   Quantities count bottles, or complete packs for multipack offers; each line's

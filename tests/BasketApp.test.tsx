@@ -74,6 +74,19 @@ const readyOffers = () => {
 }
 
 describe('BasketApp', () => {
+  it('adds free-text queries as flexible basket items', async () => {
+    const user = userEvent.setup()
+    render(<BasketApp />)
+
+    await user.type(screen.getByRole('textbox', { name: 'Product name' }), 'Campari')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+
+    const updated = basket.update.mock.lastCall?.[0](basket.items)
+    const added = updated?.[updated.length - 1]
+    expect(added).toMatchObject({ query: 'Campari' })
+    expect(added).not.toHaveProperty('selection')
+  })
+
   it('expands and collapses all item details, closes actions and leaves basket preferences untouched', async () => {
     const user = userEvent.setup()
     render(<BasketApp />)
@@ -121,7 +134,7 @@ describe('BasketApp', () => {
     render(<BasketApp />)
     const order = screen.getByRole('region', { name: 'Drinkas order' })
     const lines = within(order).getAllByRole('listitem')
-    expect(lines.map((line) => line.textContent)).toEqual(['Amaro Averna · 1 L€30.39', 'Campari · 1 L€20.00'])
+    expect(lines.map((line) => line.textContent)).toEqual(['Amaro Averna 1L · 1 L€30.39', 'Campari 1L · 1 L€20.00'])
     expect(within(order).getAllByRole('term').map((term) => term.textContent)).toEqual(['Delivery', 'Store total'])
     expect(within(order).getAllByRole('definition').map((value) => value.textContent)).toEqual(['€4.99', '€55.38'])
     expect(order.textContent).not.toContain('subtotal')
@@ -166,8 +179,8 @@ describe('BasketApp', () => {
     const orders = screen.getAllByRole('region').filter((region) => region.getAttribute('aria-label')?.endsWith('order'))
     expect(orders.map((order) => order.getAttribute('aria-label'))).toEqual(['Drinkas order', 'Maxima / Barbora order'])
     expect(within(orders[0]).getAllByRole('listitem').map((line) => line.textContent)).toEqual([
-      'Amaro Averna · 1 L€30.00',
-      'Chinola Pineapple · 700 ml€20.00',
+      'Amaro Averna 1L · 1 L€30.00',
+      'Chinola Pineapple 700ml · 700 ml€20.00',
     ])
   })
 
@@ -235,7 +248,7 @@ describe('BasketApp', () => {
     expect(within(table).getByRole('columnheader', { name: 'Price, €' })).toBeTruthy()
     const row = within(table).getByRole('row', { name: /Drinkas/ })
     expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['1 L', '30.39', '30.39'])
-    expect(selected.className).toContain('bg-indigo-600 border-indigo-600 text-white')
+    expect(selected.className).toContain('bg-indigo-200 border-indigo-300 text-indigo-900')
     expect(within(sizes).getByRole('button', { name: '700 ml' }).className).toContain('bg-white border-gray-200')
     await user.click(within(sizes).getByRole('button', { name: '700 ml' }))
     await user.click(within(sizes).getByRole('button', { name: '1 L' }))
@@ -266,7 +279,7 @@ describe('BasketApp', () => {
     }
     render(<BasketApp />)
 
-    expect(screen.getByText(/Drinkas only/)).toBeTruthy()
+    expect(screen.getByText(/1 L · Drinkas/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Options for Amaro Averna' }))
     const storeSelect = screen.getByRole('combobox', { name: 'Store for Amaro Averna' })
     expect([...storeSelect.querySelectorAll('option')].map((option) => option.textContent)).toEqual([
@@ -304,17 +317,24 @@ describe('BasketApp', () => {
 
     expect(screen.getAllByText('€35.38')).toHaveLength(2)
     const options = screen.getByRole('button', { name: 'Options for Amaro Averna' })
-    expect(options.textContent).toContain('1 store')
+    expect(options.textContent).toContain('Any size · Drinkas')
     await user.click(options)
     const sizes = screen.getByRole('group', { name: 'Bottle size for Amaro Averna' })
     expect(within(sizes).getByRole('button', { name: 'Any size' }).getAttribute('aria-pressed')).toBe('true')
+    const storeSelect = screen.getByRole('combobox', { name: 'Store for Amaro Averna' })
+    expect([...storeSelect.querySelectorAll('option')].map((option) => option.textContent)).toEqual(['Drinkas'])
+    expect(storeSelect.className).toContain('rounded-full')
+    expect(storeSelect.className).toContain('bg-white')
+    expect(storeSelect.className).toContain('border-gray-200')
+    expect(storeSelect.className).toContain('text-gray-700')
     const table = screen.getByRole('table', { name: 'Store offers' })
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Store', 'Volume', 'Price, €', '€/L'])
     const storeOffer = within(table).getByRole('row', { name: /Drinkas/ })
     expect(within(storeOffer).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['1 L', '30.39', '30.39'])
     expect(storeOffer.lastElementChild?.className).toContain('font-bold text-gray-900')
     expect(within(storeOffer).getByRole('link', { name: /Drinkas/ }).getAttribute('href')).toBe('https://drinkas.lt/averna-1')
-    expect(sizes.parentElement).toBe(screen.getByRole('link', { name: 'Search for Amaro Averna' }).parentElement)
+    const searchOffers = screen.getByRole('link', { name: 'Search for Amaro Averna' })
+    expect(sizes.parentElement?.parentElement).toBe(searchOffers.parentElement)
 
     await user.click(within(sizes).getByRole('button', { name: '700 ml' }))
     expect(within(sizes).getByRole('button', { name: '700 ml' }).getAttribute('aria-pressed')).toBe('true')
@@ -333,11 +353,75 @@ describe('BasketApp', () => {
     expect(within(sizes).getByRole('button', { name: 'Any size' }).getAttribute('aria-pressed')).toBe('true')
   })
 
+  it('shows the only matching size and store without redundant Any options', async () => {
+    const user = userEvent.setup()
+    basket.items = [{ id: 'item-1', query: 'Amaro Averna' }]
+    basket.stream = {
+      'Amaro Averna': {
+        query: 'Amaro Averna',
+        offers: [
+          offer(1, 30),
+          { ...offer(1, 20), storeId: 'gerimas', storeName: 'Gėrimas.lt', sourceId: 'gerimas' },
+        ],
+        done: true,
+        error: null,
+      },
+    }
+
+    render(<BasketApp />)
+
+    const options = screen.getByRole('button', { name: 'Options for Amaro Averna' })
+    expect(options.textContent).toContain('1 L · 2 stores')
+    await user.click(options)
+    const sizes = screen.getByRole('group', { name: 'Bottle size for Amaro Averna' })
+    expect(within(sizes).queryByRole('button', { name: 'Any size' })).toBeNull()
+    const onlySize = within(sizes).getByRole('button', { name: '1 L' })
+    expect(onlySize.getAttribute('aria-pressed')).toBe('true')
+    expect(onlySize.className).toContain('bg-indigo-200 border-indigo-300 text-indigo-900')
+    const stores = screen.getByRole('combobox', { name: 'Store for Amaro Averna' })
+    expect([...stores.querySelectorAll('option')].map((option) => option.textContent)).toEqual([
+      'Any store',
+      'Drinkas',
+      'Gėrimas.lt',
+    ])
+  })
+
+  it('uses the sole matching size as an implicit selection without saving a constraint', async () => {
+    const user = userEvent.setup()
+    basket.items = [{ id: 'item-1', query: 'Chinola Pineapple', storeId: 'balticxl' }]
+    basket.stream = {
+      'Chinola Pineapple': {
+        query: 'Chinola Pineapple',
+        offers: [{
+          ...offer(0.7, 31.99),
+          storeId: 'balticxl',
+          storeName: 'Baltic XL',
+          sourceId: 'balticxl',
+          title: 'Chinola Pineapple 700 ml',
+        }],
+        done: true,
+        error: null,
+      },
+    }
+
+    render(<BasketApp />)
+    await user.click(screen.getByRole('button', { name: 'Options for Chinola Pineapple' }))
+
+    const onlySize = within(screen.getByRole('group', { name: 'Bottle size for Chinola Pineapple' }))
+      .getByRole('button', { name: '700 ml' })
+    expect(onlySize.getAttribute('aria-pressed')).toBe('true')
+    expect(onlySize.className).toContain('bg-indigo-200 border-indigo-300 text-indigo-900')
+    expect(basket.update).not.toHaveBeenCalled()
+  })
+
   it('restores a size set, excludes other sizes and lets chips narrow or clear the set', async () => {
     const user = userEvent.setup()
     basket.items = [{ id: 'item-1', query: 'Amaro Averna', volumeLs: [0.7, 1], quantity: 2, storeId: 'drinkas' }]
     readyOffers()
-    basket.stream['Amaro Averna'].offers.push(offer(0.5, 5))
+    basket.stream['Amaro Averna'].offers.push(
+      offer(0.5, 5),
+      { ...offer(1, 100), storeId: 'gerimas', storeName: 'Gėrimas.lt', sourceId: 'gerimas' },
+    )
     render(<BasketApp />)
 
     const options = screen.getByRole('button', { name: 'Options for Amaro Averna' })
@@ -348,6 +432,7 @@ describe('BasketApp', () => {
     expect(sizes.getByRole('button', { name: '700 ml' }).getAttribute('aria-pressed')).toBe('true')
     expect(sizes.getByRole('button', { name: '1 L' }).getAttribute('aria-pressed')).toBe('true')
     expect(sizes.getByRole('button', { name: '500 ml' }).getAttribute('aria-pressed')).toBe('false')
+    expect(options.textContent).toContain('700 ml / 1 L · Drinkas')
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Store for Amaro Averna' }), '')
     expect(basket.update.mock.lastCall?.[0](basket.items)).toEqual([
@@ -405,5 +490,105 @@ describe('BasketApp', () => {
     render(<BasketApp />)
     expect(screen.getByText('Partial basket: plans exclude unavailable items listed below.')).toBeTruthy()
     expect(screen.getByText('Campari · 2 L')).toBeTruthy()
+  })
+
+  it('shows editable size and store preferences while flexible matching uses the query', async () => {
+    const user = userEvent.setup()
+    basket.items = [{ id: 'preferred-item', query: 'Amaro Averna', storeId: 'drinkas', volumeL: 1 }]
+    basket.stream = {
+      'Amaro Averna': {
+        query: 'Amaro Averna',
+        offers: [offer(1, 22)],
+        done: true,
+        error: null,
+      },
+    }
+
+    render(<BasketApp />)
+
+    const order = screen.getByRole('region', { name: 'Drinkas order' })
+    expect(within(order).getByText('Amaro Averna 1L')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Options for Amaro Averna' }))
+    const sizes = screen.getByRole('group', { name: 'Bottle size for Amaro Averna' })
+    expect(within(sizes).getByRole('button', { name: '1 L' }).getAttribute('aria-pressed')).toBe('true')
+    const store = screen.getByRole('combobox', { name: 'Store for Amaro Averna' }) as HTMLSelectElement
+    expect(store.value).toBe('drinkas')
+    expect([...store.querySelectorAll('option')].map((option) => option.textContent)).toEqual(['Drinkas'])
+    expect(store.className).toContain('rounded-full')
+    expect(store.className).toContain('h-[26px]')
+    expect(store.className).toContain('appearance-none')
+    expect(store.className).toContain('bg-white')
+    expect(store.className).toContain('border-indigo-300')
+    expect(store.className).toContain('text-indigo-900')
+    expect(store.className).toContain('hover:border-indigo-400')
+    expect(store.className).not.toContain('hover:bg-indigo-50')
+    expect(store.parentElement?.querySelector('svg[aria-hidden="true"]')).toBeTruthy()
+  })
+
+  it('aligns size and store controls for selected and flexible basket items', async () => {
+    const user = userEvent.setup()
+    basket.items = [
+      { id: 'selected-item', query: 'Amaro Averna', storeId: 'drinkas', volumeL: 1 },
+      { id: 'flexible-item', query: 'Amaro & Averna' },
+    ]
+    readyOffers()
+    basket.stream['Amaro & Averna'] = {
+      query: 'Amaro & Averna',
+      offers: [offer(1, 21)],
+      done: true,
+      error: null,
+    }
+
+    render(<BasketApp />)
+    await user.click(screen.getByRole('button', { name: 'Options for Amaro Averna' }))
+    await user.click(screen.getByRole('button', { name: 'Options for Amaro & Averna' }))
+
+    const selectedOptions = document.getElementById('options-selected-item')
+    const flexibleOptions = document.getElementById('options-flexible-item')
+    expect(selectedOptions).toBeTruthy()
+    expect(flexibleOptions).toBeTruthy()
+
+    const selectedContents = within(selectedOptions!)
+    const flexibleContents = within(flexibleOptions!)
+    const selectedRow = selectedContents.getByText('Size:', { exact: true }).parentElement?.parentElement
+    const flexibleRow = flexibleContents.getByText('Size:', { exact: true }).parentElement?.parentElement
+    expect(selectedRow?.className).toBe(flexibleRow?.className)
+    expect(selectedRow?.className).toContain('flex-wrap')
+    expect(selectedContents.getByText('Store:', { exact: true }).parentElement?.parentElement).toBe(selectedRow)
+    expect(flexibleContents.getByText('Store:', { exact: true }).parentElement?.parentElement).toBe(flexibleRow)
+    expect(selectedContents.getByRole('link', { name: 'Search for Amaro Averna' }).parentElement).toBe(selectedRow)
+    expect(flexibleContents.getByRole('link', { name: 'Search for Amaro & Averna' }).parentElement).toBe(flexibleRow)
+    expect(within(selectedContents.getByRole('table', { name: 'Store offers' }))
+      .getByRole('columnheader', { name: 'Store' }).className).toContain('sr-only')
+  })
+
+  it('allows changing a preferred store when another store has a matching offer', async () => {
+    const user = userEvent.setup()
+    basket.items = [{ id: 'preferred-item', query: 'Amaro Averna', storeId: 'drinkas', volumeL: 1 }]
+    basket.stream = {
+      'Amaro Averna': {
+        query: 'Amaro Averna',
+        offers: [
+          offer(1, 22),
+          { ...offer(1, 21), storeId: 'gerimas', storeName: 'Gerimas', title: 'Amaro Averna Original 1L' },
+        ],
+        done: true,
+        error: null,
+      },
+    }
+
+    render(<BasketApp />)
+
+    expect(within(screen.getByRole('region', { name: 'Drinkas order' })).getByText('Amaro Averna 1L')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Options for Amaro Averna' }))
+    const store = screen.getByRole('combobox', { name: 'Store for Amaro Averna' }) as HTMLSelectElement
+    expect(store.value).toBe('drinkas')
+    expect([...store.querySelectorAll('option')].map((option) => option.value)).toEqual(['', 'drinkas', 'gerimas'])
+
+    await user.selectOptions(store, 'gerimas')
+
+    const order = screen.getByRole('region', { name: 'Gėrimas.lt order' })
+    expect(within(order).getByText('Amaro Averna Original 1L')).toBeTruthy()
+    expect(screen.queryByText('No combination found')).toBeNull()
   })
 })

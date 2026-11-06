@@ -69,9 +69,10 @@ describe('Adding search results to the basket', () => {
 
     const addButton = screen.getByRole('button', { name: 'Add “Campari” to basket' })
     expect(addButton.textContent).toBe('Add to basket')
-    expect(screen.getAllByRole('button', { name: /^Add Campari.*to basket from/ })).toHaveLength(2)
-    const lockedAddButton = screen.getByRole('button', { name: 'Add Campari Bitter 1L to basket from Drinkas · 1 L' })
-    expect(lockedAddButton.textContent).toBe('Add 1 L from Drinkas')
+    expect(screen.queryByText('Compare matching products across stores')).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Add Campari/ })).toHaveLength(2)
+    const exactAddButton = screen.getByRole('button', { name: 'Add Campari Bitter 1L from Drinkas to basket' })
+    expect(exactAddButton.querySelector('svg')).toBeTruthy()
     await userEvent.click(addButton)
 
     const items = JSON.parse(window.localStorage.getItem(BASKET_KEY)!)
@@ -84,15 +85,20 @@ describe('Adding search results to the basket', () => {
     expect(screen.getByRole('link', { name: 'View basket' }).getAttribute('href')).toBe('/basket')
   })
 
-  it('adds a basket item from the selected retailer at the result bottle size', async () => {
+  it('adds a flexible item with the result size and retailer preselected', async () => {
     renderSearch()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add Campari Bitter 1L to basket from Drinkas · 1 L' }))
+    const addExact = screen.getByRole('button', { name: 'Add Campari Bitter 1L from Drinkas to basket' })
+    await userEvent.click(addExact)
 
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toMatchObject([
-      { query: 'Campari', volumeL: 1, storeId: 'drinkas' },
+    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
+      { id: expect.any(String), query: 'Campari', storeId: 'drinkas', volumeL: 1 },
     ])
-    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · Drinkas · 1 L')
+    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · Drinkas only · 1 L')
+
+    await userEvent.click(addExact)
+    expect(screen.getByRole('status').textContent).toContain('Campari is already in basket · Drinkas only · 1 L')
+    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toHaveLength(1)
   })
 
   it('adds the single selected size without restricting the store', async () => {
@@ -138,11 +144,16 @@ describe('Adding search results to the basket', () => {
     await userEvent.click(add)
     expect(screen.getByRole('status').textContent).toContain('Campari is already in basket · any store · 700 ml / 1 L')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add Campari Bitter 1L to basket from Drinkas · 1 L' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add Campari Bitter 1L from Drinkas to basket' }))
     expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      { id: expect.any(String), query: 'Campari', volumeL: 1, storeId: 'drinkas' },
+      {
+        id: expect.any(String),
+        query: 'Campari',
+        storeId: 'drinkas',
+        volumeL: 1,
+      },
     ])
-    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · Drinkas · 1 L')
+    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · Drinkas only · 1 L')
 
     await userEvent.click(add)
     expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)[0]).toMatchObject({ volumeLs: [0.7, 1] })
@@ -187,15 +198,24 @@ describe('Adding search results to the basket', () => {
     expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · any store · any size')
   })
 
-  it('reports an unchanged item when adding the same store and size from a result', async () => {
+  it('migrates saved exact selections to editable preferences', async () => {
     window.localStorage.setItem(BASKET_KEY, JSON.stringify([
-      { id: 'existing', query: 'Campari', storeId: 'drinkas', volumeL: 1 },
+      {
+        id: 'existing',
+        query: 'Campari',
+        selection: {
+          mode: 'exact',
+          identity: { title: 'Campari Bitter 700ml', volumeL: 0.7, packCount: 1, abv: 25 },
+          origin: { storeId: 'drinkas', sourceId: 'drinkas' },
+        },
+        quantity: 2,
+      },
     ]))
     renderSearch()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add Campari Bitter 1L to basket from Drinkas · 1 L' }))
-
-    expect(screen.getByRole('status').textContent).toContain('Campari is already in basket · Drinkas · 1 L')
+    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
+      { id: 'existing', query: 'Campari', storeId: 'drinkas', volumeL: 0.7, quantity: 2 },
+    ])
   })
 
   it('replaces existing constraints when adding from a different result', async () => {
@@ -204,19 +224,30 @@ describe('Adding search results to the basket', () => {
     ]))
     renderSearch()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add Campari Bitter 1L to basket from Drinkas · 1 L' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add Campari Bitter 1L from Drinkas to basket' }))
 
     expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      { id: 'existing', query: 'Campari', storeId: 'drinkas', volumeL: 1, quantity: 2 },
+      {
+        id: 'existing',
+        query: 'Campari',
+        storeId: 'drinkas',
+        volumeL: 1,
+        quantity: 2,
+      },
     ])
-    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · Drinkas · 1 L')
+    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · Drinkas only · 1 L')
   })
 
-  it('does not offer a store-and-size lock when the result has no known bottle size', () => {
+  it('preselects the retailer but leaves size unrestricted when the result volume is unknown', async () => {
     stream([{ ...bottle, title: 'Campari Bitter', volumeL: null }])
     renderSearch()
 
-    expect(screen.getByRole('button', { name: 'Add Campari Bitter to basket from Drinkas' }).hasAttribute('disabled')).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Add Campari Bitter from Drinkas to basket' }))
+
+    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
+      { id: expect.any(String), query: 'Campari', storeId: 'drinkas' },
+    ])
+    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · Drinkas only · any size')
   })
 })
 
@@ -253,7 +284,7 @@ describe('Product identity', () => {
     const missingAttributesCard = cards.find((card) => card.textContent?.includes(longTitle))
     const originalTitle = originalCard?.querySelector('div.break-words.text-sm.font-medium.text-gray-900')
     const originalHeader = originalCard?.querySelector('.flex.items-center.justify-between')
-    const originalAddButton = originalCard?.querySelector('button[aria-label^="Add Campari"]')
+    const originalAddButton = originalCard?.querySelector('button[aria-label^="Add Campari Original Bitter"]')
     expect(originalCard?.textContent).toContain('/1 L · 25% ABV')
     expect(originalCard?.querySelector('.sr-only')?.textContent).toBe(' ABV')
     expect(flavouredCard?.textContent).toContain('/4×250 ml · 12.5% ABV')
@@ -545,7 +576,7 @@ describe('Offer fulfilment badges', () => {
 
     expect(within(card).getByText('Unknown seller')).toBeTruthy()
     expect(within(card).queryByRole('link')).toBeNull()
-    expect(card.querySelector('svg')).toBeNull()
+    expect(card.querySelector('a svg')).toBeNull()
   })
 
   it('marks delivery as included in both prices without presenting it as another charge', async () => {

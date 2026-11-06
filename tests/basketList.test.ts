@@ -1,4 +1,18 @@
-import { BASKET_KEY, loadBasket, removeBasketItem, saveBasket, setBasketItem, type BasketListItem } from '@/lib/basketList'
+import {
+  BASKET_KEY,
+  loadBasket,
+  removeBasketItem,
+  saveBasket,
+  setBasketItem,
+  type BasketListItem,
+  type ExactBasketSelection,
+} from '@/lib/basketList'
+
+const exactCampari: ExactBasketSelection = {
+  mode: 'exact',
+  identity: { title: 'Campari Bitter 1L', volumeL: 1, packCount: 1, abv: 25 },
+  origin: { storeId: 'drinkas', sourceId: 'drinkas' },
+}
 
 describe('setBasketItem', () => {
   it('adds a trimmed query with a generated id', () => {
@@ -19,9 +33,19 @@ describe('setBasketItem', () => {
         { id: 'any', query: 'Giffard Banane', volumeL: null },
         { id: 'locked', query: 'Bitter', volumeL: 0.7, storeId: 'drinkas' },
         { id: 'multiple', query: 'Lillet', volumeLs: [0.7, 1], quantity: 2 },
+        { id: 'exact', query: 'Campari', selection: exactCampari, quantity: 2 },
       ]
       saveBasket(items)
-      expect(loadBasket()).toEqual(items)
+      const loaded = loadBasket()
+      expect(loaded).toEqual([
+        { id: 'legacy', query: 'Campari' },
+        { id: 'selected', query: 'Amaro Averna', volumeL: 1, quantity: 3 },
+        { id: 'any', query: 'Giffard Banane', volumeL: null },
+        { id: 'locked', query: 'Bitter', volumeL: 0.7, storeId: 'drinkas' },
+        { id: 'multiple', query: 'Lillet', volumeLs: [0.7, 1], quantity: 2 },
+        { id: 'exact', query: 'Campari', storeId: 'drinkas', volumeL: 1, quantity: 2 },
+      ])
+      expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual(loaded)
     })
 
     it('rejects invalid saved sizes', () => {
@@ -58,6 +82,47 @@ describe('setBasketItem', () => {
         { id: 'valid', query: 'Amaro Averna', quantity: 2 },
       ])
     })
+
+    it('rejects malformed exact selections instead of silently treating them as flexible', () => {
+      window.localStorage.setItem(BASKET_KEY, JSON.stringify([
+        { id: 'bad-title', query: 'Campari', selection: { ...exactCampari, identity: { ...exactCampari.identity, title: '' } } },
+        { id: 'bad-size', query: 'Campari', selection: { ...exactCampari, identity: { ...exactCampari.identity, volumeL: 0 } } },
+        { id: 'bad-origin', query: 'Campari', selection: { ...exactCampari, origin: { storeId: '', sourceId: 'drinkas' } } },
+        { id: 'legacy', query: 'Campari', volumeL: 1, storeId: 'drinkas', quantity: 3 },
+      ]))
+      expect(loadBasket()).toEqual([
+        { id: 'legacy', query: 'Campari', volumeL: 1, storeId: 'drinkas', quantity: 3 },
+      ])
+    })
+
+    it('keeps already-saved retailer and size filters while migrating old exact identity', () => {
+      const entries: BasketListItem[] = [
+        {
+          id: 'filtered',
+          query: 'Campari',
+          storeId: 'gerimas',
+          volumeLs: [0.7, 1],
+          selection: exactCampari,
+          quantity: 4,
+        },
+        {
+          id: 'unknown-size',
+          query: 'Bitter',
+          selection: {
+            ...exactCampari,
+            identity: { ...exactCampari.identity, volumeL: null },
+          },
+        },
+      ]
+      saveBasket(entries)
+
+      const loaded = loadBasket()
+      expect(loaded).toEqual([
+        { id: 'filtered', query: 'Campari', storeId: 'gerimas', volumeLs: [0.7, 1], quantity: 4 },
+        { id: 'unknown-size', query: 'Bitter', storeId: 'drinkas' },
+      ])
+      expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual(loaded)
+    })
   })
 
   it('ignores blank or too-short input', () => {
@@ -85,6 +150,20 @@ describe('setBasketItem', () => {
     expect(result.items[0]).toEqual({ id: expect.any(String), query: 'Amaro Averna', volumeL: 0.7 })
     expect(setBasketItem(result.items, 'Amaro Averna', { volumeL: 0.7 }))
       .toEqual({ items: result.items, change: 'unchanged' })
+  })
+
+  it('replaces legacy exact intent with editable preferences and preserves quantity and item id', () => {
+    const existing: BasketListItem[] = [{
+      id: 'existing',
+      query: 'Campari',
+      selection: exactCampari,
+      quantity: 3,
+    }]
+    const result = setBasketItem(existing, 'Campari', { storeId: 'gerimas', volumeL: 0.7 })
+    expect(result).toEqual({
+      change: 'updated',
+      items: [{ id: 'existing', query: 'Campari', storeId: 'gerimas', quantity: 3, volumeL: 0.7 }],
+    })
   })
 
   it('releases the store constraint while preserving size, identity and quantity', () => {

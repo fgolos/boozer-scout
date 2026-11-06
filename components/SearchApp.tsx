@@ -14,7 +14,7 @@ import { recordBest, recordSearch, removeEntry, togglePin } from '@/lib/history'
 import { dismiss, dismissedId, restore } from '@/lib/dismissed'
 import { hideKeyword, keywordId, matchesHiddenKeyword, unhideKeyword } from '@/lib/hiddenKeywords'
 import { parseQuery } from '@/lib/match'
-import { basketSizeConstraints, basketVolumes, setBasketItem } from '@/lib/basketList'
+import { basketSizeConstraints, basketVolumes, setBasketItem, type BasketItemConstraints } from '@/lib/basketList'
 import { formatVolume } from '@/lib/normalize'
 import { normalizeText } from '@/lib/normalize'
 import { DEFAULT_RANK_OPTIONS, rankOffers, type RankOptions } from '@/lib/scoring'
@@ -145,14 +145,11 @@ export default function SearchApp() {
     window.setTimeout(() => setUndo((cur) => (cur?.id === id ? null : cur)), 5000)
   }
 
-  const handleAddToBasket = (offer?: (typeof ranked.exact)[number], lock = false) => {
-    const lockOption =
-      lock && offer?.volumeL != null
-        ? { storeId: offer.storeId, storeName: offer.storeName, volumeL: offer.volumeL }
-        : null
-    if (lock && !lockOption) return
-    const constraints = lockOption
-      ? { storeId: lockOption.storeId, volumeL: lockOption.volumeL }
+  const handleAddToBasket = (offer?: (typeof ranked.exact)[number]) => {
+    const constraints: BasketItemConstraints = offer
+      ? offer.volumeL == null
+        ? { storeId: offer.storeId }
+        : { storeId: offer.storeId, volumeL: offer.volumeL }
       : basketSizeConstraints(options.sizeFilter)
     const change: { value: 'added' | 'unchanged' | 'updated' } = { value: 'unchanged' }
     updateBasket((list) => {
@@ -161,7 +158,9 @@ export default function SearchApp() {
       return result.items
     })
     const sizes = basketVolumes(constraints ?? {})
-    const constraintLabel = `${lockOption?.storeName ?? 'any store'} · ${sizes.length ? sizes.map((size) => formatVolume(size)).join(' / ') : 'any size'}`
+    const constraintLabel = `${offer ? `${offer.storeName} only` : 'any store'} · ${sizes.length
+      ? sizes.map((size) => formatVolume(size)).join(' / ')
+      : 'any size'}`
     setBasketNotice({
       query,
       message: change.value === 'added'
@@ -266,7 +265,7 @@ export default function SearchApp() {
                     onDismiss={handleDismiss}
                     onHideWord={handleHideWord}
                     getHideWordCount={getHideWordCount}
-                    onAddAndLock={(offer) => handleAddToBasket(offer, true)}
+                    onAddToBasket={(offer) => handleAddToBasket(offer)}
                   />
                 ))}
                 {!showAll && ranked.exact.length > PAGE && (

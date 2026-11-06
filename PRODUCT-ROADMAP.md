@@ -123,15 +123,22 @@ versus flavoured products at 390px and a narrower supported viewport.
 
 ### PD-02 - Exact-product and flexible basket selection
 
-**Finding:** Adding a result currently constrains retailer and size, not the exact
-listing. Broad queries can select another variant; plans foreground the query.
+**Finding:** Broad queries can select another variant, while a result-card Add should capture
+the user's immediate preference without locking the basket to an immutable listing.
 
-**Decision first:** Define exact-item versus flexible comparison semantics, including
-what happens when an exact item is unavailable and whether alternatives require consent.
+**Decision:** All Add actions create flexible query items. Search and text-entry Add use the
+current query and any selected sizes, with no store filter. A result-card Add uses that same
+query and preselects the clicked offer's retailer and known bottle size. Those filters stay
+editable in the basket; normal query matching may choose any matching offer within them.
+Unknown offer size leaves size unrestricted. Unavailable filters are never relaxed
+automatically. Existing saved exact selections migrate to flexible filters, preserving item
+ID, query, quantity, and any existing store/size constraints; absent constraints default to
+the old selection's origin retailer and product volume.
 
-**Done when:** Add actions communicate and preserve the agreed selection intent through
-reload and optimisation; plan lines identify the actual selected product; no silent
-variant substitution occurs for exact selections. Cover unavailable items and legacy baskets.
+**Done when:** Add actions communicate and preserve query/store/size intent through reload
+and optimisation; plan lines identify the actual selected product; result-card selections
+remain editable and never silently relax their store/size preferences. Cover unavailable
+items and migration of saved exact selections.
 
 ### PD-03 - Explain in-store-first ranking
 
@@ -362,3 +369,4 @@ chats do not depend on conversation history or duplicated status records.
 | 2026-11-06 | Baseline | Consolidated design-review recommendations, all ten TODO entries, and the legacy README roadmap. No proposed behavior changes approved or implemented by this documentation update. | Existing basket quantities/retailer constraints and file-cache implementation checked. Start with PD-01; confirm scope in its dedicated chat. |
 | 2026-11-06 | Phase 1 migration | Created six linked GitHub issues with acceptance criteria, scope boundaries, starting points, and workflow guidance. GitHub now owns their execution tracking; later items remain proposals here. | No application behavior changed. Suggested next: PD-01 / #3, then the PD-02 / #5 design decision. GitHub Project setup remains a suggested next step. |
 | 2026-11-06 | Dashboard setup | Project #1 configured with seven statuses and all six Phase 1 issues; repository link confirmed by the user. | Project fields and all six New item statuses verified through GitHub CLI. |
+| 2026-11-06 | PD-02 design update | Result-card Add creates a flexible query with the clicked retailer and known size preselected as editable preferences; existing exact selections migrate to those preferences. | User decision and implementation outcome recorded in issue #5. |

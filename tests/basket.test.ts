@@ -51,6 +51,18 @@ describe('matchCandidates', () => {
     expect(matchCandidates('Amaro Averna', offers, 2).candidates).toEqual([])
   })
 
+  it('matches query variants within the selected retailer and size preferences', () => {
+    const matched = matchCandidates('Campari', [
+      offer({ storeId: 'drinkas', title: 'Campari Orange 1L', price: 22 }),
+      offer({ storeId: 'drinkas', title: 'Campari Bitter 700ml', volumeL: 0.7, price: 20 }),
+      offer({ storeId: 'gerimas', title: 'Campari Bitter 1L', price: 10 }),
+    ], 1, 1, 'drinkas')
+
+    expect(matched.candidates.map((candidate) => [candidate.storeId, candidate.title, candidate.volumeL])).toEqual([
+      ['drinkas', 'Campari Orange 1L', 1],
+    ])
+  })
+
   it('uses total pack volume for unit price and lower purchase price to break ties', () => {
     const result = matchCandidates('Campari', [
       offer({ price: 25 }),

@@ -40,7 +40,11 @@ export function matchCandidates(
   quantity = 1,
   storeId?: string,
 ): BasketItemCandidates {
-  const ranked = rankOffers(offers.filter((o) => o.inStock && (!storeId || o.storeId === storeId)), parseQuery(query), {
+  const eligible = offers.filter((offer) =>
+    offer.inStock &&
+    (!storeId || offer.storeId === storeId),
+  )
+  const ranked = rankOffers(eligible, parseQuery(query), {
     ...DEFAULT_RANK_OPTIONS,
     sizeFilter: sizeSelection == null ? [] : typeof sizeSelection === 'number' ? [sizeSelection] : sizeSelection,
   })

@@ -44,7 +44,6 @@ export default function ResultsToolbar({ query, count, sizes, options, onChange,
             type="button"
             onClick={onAddToBasket}
             aria-label={`Add “${query}” to basket`}
-            title={`Add “${query}” to basket for store comparison`}
             className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
           >
             Add to basket

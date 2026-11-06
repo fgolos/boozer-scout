@@ -7,6 +7,12 @@ as an optional comparison.
 Type a product (`Campari`, `Koskenkorva 1L`, `Lillet Blanc`, `Fever-Tree tonic`…) and Boozer Scout asks every
 source in parallel, streams results back as they arrive and tells you where it's cheapest.
 
+## Product dashboard
+
+See [PRODUCT-ROADMAP.md](./PRODUCT-ROADMAP.md) for product direction, priorities, and links
+to Phase 1 GitHub issues. Issues own execution status, acceptance criteria, and task
+decisions; later proposals remain in the roadmap. Work on one issue per dedicated chat.
+
 ## Features
 
 - **One search, many stores** — 10 sources queried in parallel, results stream in live with per-source status.
@@ -174,14 +180,6 @@ ranking, filters, matching run client-side (lib/match.ts, lib/scoring.ts)
 1. Add the store (and its delivery policy) to `lib/stores.ts`.
 2. Write `lib/sources/<store>.ts` exporting `parse<Store>()` and a `SourceAdapter`.
 3. Register it in `lib/sources/index.ts`, save a fixture under `tests/fixtures/` and add a parser test.
-
-## Roadmap
-
-- Basket: quantity-aware items (more than one bottle each), an "available today" (pickup/in-store only, no
-  courier wait) plan variant, and overriding the chosen store for a single item without recomputing everything.
-- More sources (Vynoteka, Barbora direct, Vyno klubas).
-- Deploy to Vercel with a shared cache.
-- Price history and "alert me when it drops".
 
 ## Tech
 

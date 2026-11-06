@@ -72,6 +72,29 @@ describe('matchCandidates', () => {
     expect(tied.candidates[0]).toMatchObject({ price: 10, pricePerL: 20 })
   })
 
+  it('chooses best €/L per store only within the allowed size set', () => {
+    const offers = [
+      offer({ title: 'Campari 500ml', price: 5, volumeL: 0.5, channel: 'offline' }),
+      offer({ title: 'Campari 700ml', price: 16, volumeL: 0.7 }),
+      offer({ price: 20 }),
+      offer({ storeId: 'gerimas', title: 'Campari 700ml', price: 12, volumeL: 0.7 }),
+      offer({ storeId: 'gerimas', price: 19 }),
+      offer({ storeId: 'rimi', volumeL: null, title: 'Campari', price: 1 }),
+    ]
+    const matched = matchCandidates('Campari', offers, [0.7, 1], 2)
+    expect(matched.sizes).toEqual([0.5, 0.7, 1])
+    expect(matched.candidates.map((c) => [c.storeId, c.volumeL, c.price])).toEqual([
+      ['gerimas', 0.7, 12],
+      ['drinkas', 1, 20],
+    ])
+    const [plan] = optimizeBasket([matched], null)
+    expect(plan.allocations[0].items[0]).toMatchObject({ volumeL: 0.7, quantity: 2, lineTotal: 24 })
+    expect(matchCandidates('Campari', offers, [2, 3]).candidates).toEqual([])
+    expect(matchCandidates('Campari', offers, [0.7, 2]).candidates).toHaveLength(2)
+    expect(matchCandidates('Campari', offers, [0.7, 1], 1, 'drinkas').candidates)
+      .toMatchObject([{ storeId: 'drinkas', volumeL: 1 }])
+  })
+
   it('prefers known unit prices and uses unknown-volume offers only when size is unrestricted', () => {
     const offers = [
       offer({ title: 'Campari unknown', volumeL: null, price: 1 }),

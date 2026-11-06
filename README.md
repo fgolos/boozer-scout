@@ -52,14 +52,18 @@ source in parallel, streams results back as they arrive and tells you where it's
   split across stores. Honors each store's free-delivery threshold, minimum order and click & collect, and treats
   a chain's online and in-store (shelf) prices as separate options. Shows the cheapest split plus a fewer-parcels
   alternative when it costs little extra, every known store and price per bottle (not just the chosen one), and
-  direct links to each product/store. Each item's options let you select an exact bottle size; **Any size**
+  direct links to each product/store. Each item's size chips toggle one or more allowed bottle sizes;
+  offers outside that set are excluded. **Any size**
   selects the best shelf €/L offer per store/channel (using the full volume for multipacks), with lower
   purchase price breaking ties. Known volumes rank ahead of unknown volumes; unknown-volume offers remain
   available under Any size only. Plans then minimise the total purchase cost including delivery/pickup,
   not the basket's combined €/L. Unavailable sizes are never silently substituted, and partial plans are
   labelled explicitly. Each item is a single expandable card with search-style size chips and quantity
-  controls (minimum one). Search results offer a single query-level Add to basket action for unrestricted
-  comparison, with a compact per-result Add from [store] action for the selected retailer and bottle size; the basket's Store selector can release or change that retailer selection.
+  controls (minimum one). The query-level Add to basket action compares all stores and keeps all selected
+  sizes (e.g. **700 ml / 1 L**); Any size leaves sizes unrestricted. Multiple sizes use the same best shelf
+  €/L selection per store as Any size, but only among the allowed sizes. Saved selections survive reloads,
+  and unavailable sizes are retained rather than silently substituted.
+  A compact per-result Add from [store] action selects that retailer and bottle size; the basket's Store selector can release or change that retailer selection.
   This constrains the retailer and size, not the exact product listing. Store offers use a compact
   table: bottle/pack volume, bottle/pack price, and a prominent €/L column, with product links on
   store names and units in the headers rather than every row.

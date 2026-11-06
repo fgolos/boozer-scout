@@ -94,6 +94,74 @@ describe('Adding search results to the basket', () => {
     expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · Drinkas · 1 L')
   })
 
+  it('adds the single selected size without restricting the store', async () => {
+    renderSearch()
+    await userEvent.click(within(screen.getByRole('group', { name: 'Size' })).getByRole('button', { name: '1 L' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add “Campari” to basket' }))
+
+    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
+      { id: expect.any(String), query: 'Campari', volumeL: 1 },
+    ])
+    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · any store · 1 L')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add “Campari” to basket' }))
+    expect(screen.getByRole('status').textContent).toContain('Campari is already in basket · any store · 1 L')
+  })
+
+  it('adds any size after returning to Any size', async () => {
+    renderSearch()
+    const sizes = within(screen.getByRole('group', { name: 'Size' }))
+    await userEvent.click(sizes.getByRole('button', { name: '1 L' }))
+    await userEvent.click(sizes.getByRole('button', { name: 'Any size' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add “Campari” to basket' }))
+
+    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
+      { id: expect.any(String), query: 'Campari' },
+    ])
+    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · any store · any size')
+  })
+
+  it('keeps multiple selected sizes at any store and reports repeated additions', async () => {
+    stream([bottle, spritz, { ...bottle, volumeL: 0.7, title: 'Campari 700ml' }])
+    renderSearch()
+    const sizes = within(screen.getByRole('group', { name: 'Size' }))
+    await userEvent.click(sizes.getByRole('button', { name: '1 L' }))
+    await userEvent.click(sizes.getByRole('button', { name: '700 ml' }))
+    const add = screen.getByRole('button', { name: 'Add “Campari” to basket' })
+    await userEvent.click(add)
+
+    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
+      { id: expect.any(String), query: 'Campari', volumeLs: [0.7, 1] },
+    ])
+    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · any store · 700 ml / 1 L')
+    await userEvent.click(add)
+    expect(screen.getByRole('status').textContent).toContain('Campari is already in basket · any store · 700 ml / 1 L')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add Campari Bitter 1L to basket from Drinkas · 1 L' }))
+    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
+      { id: expect.any(String), query: 'Campari', volumeL: 1, storeId: 'drinkas' },
+    ])
+    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · Drinkas · 1 L')
+
+    await userEvent.click(add)
+    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)[0]).toMatchObject({ volumeLs: [0.7, 1] })
+    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · any store · 700 ml / 1 L')
+  })
+
+  it('updates a retailer-locked item to the selected size at any store, keeping quantity', async () => {
+    window.localStorage.setItem(BASKET_KEY, JSON.stringify([
+      { id: 'existing', query: 'Campari', storeId: 'drinkas', volumeL: 0.7, quantity: 2 },
+    ]))
+    renderSearch()
+    await userEvent.click(within(screen.getByRole('group', { name: 'Size' })).getByRole('button', { name: '1 L' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add “Campari” to basket' }))
+
+    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
+      { id: 'existing', query: 'Campari', volumeL: 1, quantity: 2 },
+    ])
+    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · any store · 1 L')
+  })
+
   it('reports an unchanged unrestricted item consistently', async () => {
     window.localStorage.setItem(BASKET_KEY, JSON.stringify([{ id: 'existing', query: 'Campari' }]))
     renderSearch()

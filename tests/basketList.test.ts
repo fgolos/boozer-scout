@@ -18,6 +18,7 @@ describe('setBasketItem', () => {
         { id: 'selected', query: 'Amaro Averna', volumeL: 1, quantity: 3 },
         { id: 'any', query: 'Giffard Banane', volumeL: null },
         { id: 'locked', query: 'Bitter', volumeL: 0.7, storeId: 'drinkas' },
+        { id: 'multiple', query: 'Lillet', volumeLs: [0.7, 1], quantity: 2 },
       ]
       saveBasket(items)
       expect(loadBasket()).toEqual(items)
@@ -31,6 +32,17 @@ describe('setBasketItem', () => {
         { id: 'valid', query: 'Campari', volumeL: 0.7 },
       ]))
       expect(loadBasket()).toEqual([{ id: 'valid', query: 'Campari', volumeL: 0.7 }])
+    })
+
+    it('rejects invalid saved size sets and ambiguous single-and-multiple constraints', () => {
+      window.localStorage.setItem(BASKET_KEY, JSON.stringify([
+        ...[[], [0.7, 0], [1, -1], [1, '0.7'], [null], '0.7', null].map((volumeLs, index) => ({
+          id: `invalid-${index}`, query: 'Campari', volumeLs,
+        })),
+        { id: 'ambiguous', query: 'Campari', volumeL: 2, volumeLs: [0.7, 1] },
+        { id: 'valid', query: 'Campari', volumeLs: [0.7, 1] },
+      ]))
+      expect(loadBasket()).toEqual([{ id: 'valid', query: 'Campari', volumeLs: [0.7, 1] }])
     })
 
     it('rejects nonpositive, fractional, unsafe and nonnumeric quantities while keeping legacy items', () => {
@@ -65,6 +77,42 @@ describe('setBasketItem', () => {
     const result = setBasketItem([], 'Amaro Averna', { storeId: 'drinkas', volumeL: 1 })
     expect(result.change).toBe('added')
     expect(result.items[0]).toMatchObject({ query: 'Amaro Averna', storeId: 'drinkas', volumeL: 1 })
+  })
+
+  it('adds a size-only constraint and reports repeats as unchanged', () => {
+    const result = setBasketItem([], 'Amaro Averna', { volumeL: 0.7 })
+    expect(result.change).toBe('added')
+    expect(result.items[0]).toEqual({ id: expect.any(String), query: 'Amaro Averna', volumeL: 0.7 })
+    expect(setBasketItem(result.items, 'Amaro Averna', { volumeL: 0.7 }))
+      .toEqual({ items: result.items, change: 'unchanged' })
+  })
+
+  it('releases the store constraint while preserving size, identity and quantity', () => {
+    const items: BasketListItem[] = [
+      { id: 'existing', query: 'Amaro Averna', volumeL: 1, storeId: 'drinkas', quantity: 3 },
+    ]
+    expect(setBasketItem(items, 'Amaro Averna', { volumeL: 1 })).toEqual({
+      change: 'updated',
+      items: [{ id: 'existing', query: 'Amaro Averna', volumeL: 1, quantity: 3 }],
+    })
+  })
+
+  it('normalizes size sets and compares them independently of selection order', () => {
+    const result = setBasketItem([], 'Campari', { volumeLs: [1, 0.7, 1] })
+    expect(result.items[0]).toEqual({ id: expect.any(String), query: 'Campari', volumeLs: [0.7, 1] })
+    const repeated = setBasketItem(result.items, 'Campari', { volumeLs: [1, 0.7] })
+    expect(repeated.change).toBe('unchanged')
+    expect(repeated.items).toBe(result.items)
+  })
+
+  it('updates between size sets, single sizes and any size while preserving identity and quantity', () => {
+    const initial: BasketListItem[] = [{ id: 'existing', query: 'Campari', storeId: 'drinkas', volumeL: 1, quantity: 3 }]
+    const multiple = setBasketItem(initial, 'Campari', { volumeLs: [0.7, 1] })
+    expect(multiple.change).toBe('updated')
+    expect(multiple.items).toEqual([{ id: 'existing', query: 'Campari', volumeLs: [0.7, 1], quantity: 3 }])
+    const single = setBasketItem(multiple.items, 'Campari', { volumeL: 0.7 })
+    expect(single.items).toEqual([{ id: 'existing', query: 'Campari', volumeL: 0.7, quantity: 3 }])
+    expect(setBasketItem(multiple.items, 'Campari').items).toEqual([{ id: 'existing', query: 'Campari', quantity: 3 }])
   })
 
   it('reports an unchanged result when the store and size constraints already match', () => {

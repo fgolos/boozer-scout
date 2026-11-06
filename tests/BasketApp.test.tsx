@@ -238,6 +238,7 @@ describe('BasketApp', () => {
     expect(selected.className).toContain('bg-indigo-600 border-indigo-600 text-white')
     expect(within(sizes).getByRole('button', { name: '700 ml' }).className).toContain('bg-white border-gray-200')
     await user.click(within(sizes).getByRole('button', { name: '700 ml' }))
+    await user.click(within(sizes).getByRole('button', { name: '1 L' }))
     expect(within(table).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['700 ml', '23.99', '34.27'])
     expect(screen.getByLabelText('Quantity of Amaro Averna').textContent).toBe('2')
     expect(screen.getAllByText('€52.97')).toHaveLength(2)
@@ -323,11 +324,59 @@ describe('BasketApp', () => {
     expect(basket.update.mock.lastCall?.[0](basket.items)).toEqual([{ id: 'item-1', query: 'Amaro Averna', volumeL: 0.7 }])
 
     await user.click(within(sizes).getByRole('button', { name: '1 L' }))
+    expect(options.textContent).toContain('700 ml / 1 L')
+    expect(within(sizes).getByRole('button', { name: '700 ml' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getAllByText('€35.38')).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Open Drinkas product page (opens in a new tab)' }).getAttribute('href')).toBe('https://drinkas.lt/averna-1')
     await user.click(within(sizes).getByRole('button', { name: 'Any size' }))
     expect(screen.getAllByText('€35.38')).toHaveLength(2)
     expect(within(sizes).getByRole('button', { name: 'Any size' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('restores a size set, excludes other sizes and lets chips narrow or clear the set', async () => {
+    const user = userEvent.setup()
+    basket.items = [{ id: 'item-1', query: 'Amaro Averna', volumeLs: [0.7, 1], quantity: 2, storeId: 'drinkas' }]
+    readyOffers()
+    basket.stream['Amaro Averna'].offers.push(offer(0.5, 5))
+    render(<BasketApp />)
+
+    const options = screen.getByRole('button', { name: 'Options for Amaro Averna' })
+    expect(options.textContent).toContain('700 ml / 1 L')
+    expect(screen.getAllByText('€65.77')).toHaveLength(2)
+    await user.click(options)
+    const sizes = within(screen.getByRole('group', { name: 'Bottle size for Amaro Averna' }))
+    expect(sizes.getByRole('button', { name: '700 ml' }).getAttribute('aria-pressed')).toBe('true')
+    expect(sizes.getByRole('button', { name: '1 L' }).getAttribute('aria-pressed')).toBe('true')
+    expect(sizes.getByRole('button', { name: '500 ml' }).getAttribute('aria-pressed')).toBe('false')
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Store for Amaro Averna' }), '')
+    expect(basket.update.mock.lastCall?.[0](basket.items)).toEqual([
+      { id: 'item-1', query: 'Amaro Averna', volumeLs: [0.7, 1], quantity: 2 },
+    ])
+    await user.click(sizes.getByRole('button', { name: '1 L' }))
+    expect(screen.getAllByText('€52.97')).toHaveLength(2)
+    expect(options.textContent).not.toContain(' / ')
+    await user.click(sizes.getByRole('button', { name: '700 ml' }))
+    expect(sizes.getByRole('button', { name: 'Any size' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getAllByText('€14.99')).toHaveLength(2)
+  })
+
+  it('retains an unavailable size set and does not substitute other sizes', async () => {
+    basket.items = [{ id: 'item-1', query: 'Amaro Averna', volumeLs: [2, 3] }]
+    readyOffers()
+    render(<BasketApp />)
+    expect(screen.getByText('No combination found')).toBeTruthy()
+    expect(screen.getByText('Amaro Averna · 2 L / 3 L')).toBeTruthy()
+    const options = screen.getByRole('button', { name: 'Options for Amaro Averna' })
+    expect(options.textContent).toContain('2 L / 3 L')
+    await userEvent.click(options)
+    const sizes = within(screen.getByRole('group', { name: 'Bottle size for Amaro Averna' }))
+    expect(sizes.getByRole('button', { name: '2 L' }).getAttribute('aria-pressed')).toBe('true')
+    expect(sizes.getByRole('button', { name: '3 L' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByText('No in-stock offers for 2 L / 3 L. Choose another size or Any size.')).toBeTruthy()
+    await userEvent.click(sizes.getByRole('button', { name: '1 L' }))
+    expect(options.textContent).toContain('1 L / 2 L / 3 L')
+    expect(screen.getAllByText('€35.38')).toHaveLength(2)
   })
 
   it('retains an unavailable saved size without substitution and allows returning to Any size', async () => {

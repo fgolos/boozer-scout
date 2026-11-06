@@ -36,13 +36,13 @@ const storeKey = (storeId: string, channel: Channel) => `${storeId}|${channel}`
 export function matchCandidates(
   query: string,
   offers: Offer[],
-  volumeL: number | null = null,
+  sizeSelection: number | number[] | null = null,
   quantity = 1,
   storeId?: string,
 ): BasketItemCandidates {
   const ranked = rankOffers(offers.filter((o) => o.inStock && (!storeId || o.storeId === storeId)), parseQuery(query), {
     ...DEFAULT_RANK_OPTIONS,
-    sizeFilter: volumeL == null ? [] : [volumeL],
+    sizeFilter: sizeSelection == null ? [] : typeof sizeSelection === 'number' ? [sizeSelection] : sizeSelection,
   })
   const storesWithShelfPrice = new Set(
     ranked.exact.filter((o) => o.channel === 'offline').map((o) => o.storeId),

@@ -56,7 +56,7 @@ function Thumbnail({ imageUrl }: { imageUrl: string | null }) {
 
 export function ExternalLinkIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="inline-block h-3 w-3 align-baseline">
+    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="relative top-px inline-block h-3 w-3 align-baseline">
       <path d="M6 3H3v10h10v-3M9 2h5v5M7 9l7-7" />
     </svg>
   )
@@ -120,6 +120,9 @@ export default function OfferCard({
 }: Props) {
   const perL = options.includeShipping ? o.effectivePerL : o.shelfPerL
   const bottleTotal = options.includeShipping ? o.effectiveTotal : o.price
+  const packageSize = o.volumeL == null && o.packCount > 1
+    ? `${o.packCount}-pack`
+    : formatVolume(o.volumeL, o.packCount)
   const color = heatColor(priceHeat(perL, range))
   const width = perL != null && barMax ? Math.max(6, (perL / barMax) * 100) : 0
   const homepage = getStore(o.storeId).homepage
@@ -151,10 +154,10 @@ export default function OfferCard({
       </div>
 
       <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-[3.75rem] flex items-center">
             {destination ? (
-              <a href={destination} target="_blank" rel="noopener noreferrer" aria-label={linkLabel} title={linkLabel} className="text-xs font-semibold text-indigo-600 hover:underline">
+              <a href={destination} target="_blank" rel="noopener noreferrer" aria-label={linkLabel} title={linkLabel} className="min-w-0 break-words text-xs font-semibold text-indigo-600 hover:underline">
                 {o.storeName}
                 {destinationKind !== 'product' && <span className="font-normal"> · {destinationKind === 'search' ? 'search' : 'website'}</span>}
                 {' '}<ExternalLinkIcon />
@@ -162,11 +165,8 @@ export default function OfferCard({
             ) : (
               <div className="text-xs font-semibold text-gray-600">{o.storeName}</div>
             )}
-            <div className="text-sm font-medium text-gray-900 line-clamp-2">
-              <TitleWords title={o.title} onHideWord={onHideWord} getHideWordCount={getHideWordCount} />
-            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             {!o.inStock && <Badge tone="red">out of stock</Badge>}
             {onAddAndLock && (
               <button
@@ -175,7 +175,7 @@ export default function OfferCard({
                 disabled={o.volumeL == null}
                 title={o.volumeL == null ? 'Bottle size is unavailable for this result' : `Add to basket from ${o.storeName}, limited to ${formatVolume(o.volumeL)}`}
                 aria-label={`Add ${o.title} to basket from ${o.storeName}${o.volumeL == null ? '' : ` · ${formatVolume(o.volumeL)}`}`}
-                className="rounded-md border border-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-500 hover:border-indigo-300 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-md border border-gray-200 px-2 py-0.5 text-[11px] leading-[15px] font-medium text-gray-500 hover:border-indigo-300 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Add {o.volumeL == null ? '' : `${formatVolume(o.volumeL)} `}from {o.storeName}
               </button>
@@ -186,7 +186,7 @@ export default function OfferCard({
                 onClick={() => onDismiss(o)}
                 title="Hide this result"
                 aria-label="Hide this result"
-                className="shrink-0 w-5 h-5 flex items-center justify-center rounded-full text-gray-300 hover:text-gray-500 hover:bg-gray-100 transition"
+                className="shrink-0 w-5 h-5 flex items-center justify-center rounded-full text-gray-300 leading-[21px] hover:text-gray-500 hover:bg-gray-100 transition"
               >
                 ✕
               </button>
@@ -194,8 +194,12 @@ export default function OfferCard({
           </div>
         </div>
 
+        <div className="break-words text-sm font-medium text-gray-900">
+          <TitleWords title={o.title} onHideWord={onHideWord} getHideWordCount={getHideWordCount} />
+        </div>
+
         {/* Hero row: €/L is the primary number (what you compare bottles by); €/bottle is secondary context. */}
-        <div className="mt-1.5 flex items-baseline gap-x-6 gap-y-1 flex-wrap">
+        <div className="mt-1.5 flex items-baseline gap-x-2 gap-y-1 flex-wrap">
           <div className="flex items-baseline gap-0.5" style={{ color }}>
             <span className="text-2xl font-extrabold font-mono leading-none">{perL != null ? formatEur(perL) : '€?'}</span>
             <span className="text-xs font-bold">/L</span>
@@ -203,7 +207,15 @@ export default function OfferCard({
           <div className="text-sm font-mono leading-tight">
             <span className="whitespace-nowrap">
               <span className="text-lg font-semibold text-gray-900">{formatEur(bottleTotal)}</span>
-              <span className="font-sans text-gray-600"> / {formatVolume(o.volumeL, o.packCount)}</span>
+              <span className="font-sans text-gray-600">
+                /{packageSize}
+                {o.abv != null && (
+                  <>
+                    {' · '}{o.abv}%
+                    <span className="sr-only"> ABV</span>
+                  </>
+                )}
+              </span>
             </span>
             {o.regularPrice != null && (
               <span className="ml-1.5 line-through text-gray-400">

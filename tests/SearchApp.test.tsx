@@ -70,7 +70,8 @@ describe('Adding search results to the basket', () => {
     const addButton = screen.getByRole('button', { name: 'Add “Campari” to basket' })
     expect(addButton.textContent).toBe('Add to basket')
     expect(screen.getAllByRole('button', { name: /^Add Campari.*to basket from/ })).toHaveLength(2)
-    expect(screen.getByRole('button', { name: 'Add Campari Bitter 1L to basket from Drinkas · 1 L' }).textContent).toBe('Add 1 L from Drinkas')
+    const lockedAddButton = screen.getByRole('button', { name: 'Add Campari Bitter 1L to basket from Drinkas · 1 L' })
+    expect(lockedAddButton.textContent).toBe('Add 1 L from Drinkas')
     await userEvent.click(addButton)
 
     const items = JSON.parse(window.localStorage.getItem(BASKET_KEY)!)
@@ -216,6 +217,53 @@ describe('Adding search results to the basket', () => {
     renderSearch()
 
     expect(screen.getByRole('button', { name: 'Add Campari Bitter to basket from Drinkas' }).hasAttribute('disabled')).toBe(true)
+  })
+})
+
+describe('Product identity', () => {
+  it('shows known product attributes and wraps complete titles without inventing missing details', () => {
+    const original = {
+      ...bottle,
+      title: 'Campari Original Bitter Aperitivo 1L',
+      volumeL: 1,
+      packCount: 1,
+      abv: 25,
+    }
+    const flavoured = {
+      ...bottle,
+      title: 'Campari Orange Spritz 4 × 250 ml',
+      volumeL: 0.25,
+      packCount: 4,
+      abv: 12.5,
+    }
+    const longTitle = 'Campari Very Long Product Name with a Detailed Flavour Description That Must Remain Fully Readable'
+    const missingAttributes = {
+      ...bottle,
+      title: longTitle,
+      volumeL: null,
+      packCount: 4,
+      abv: null,
+    }
+    stream([original, flavoured, missingAttributes])
+    const { container } = renderSearch()
+
+    const cards = [...container.querySelectorAll('article')]
+    const originalCard = cards.find((card) => card.textContent?.includes(original.title))
+    const flavouredCard = cards.find((card) => card.textContent?.includes(flavoured.title))
+    const missingAttributesCard = cards.find((card) => card.textContent?.includes(longTitle))
+    const originalTitle = originalCard?.querySelector('div.break-words.text-sm.font-medium.text-gray-900')
+    const originalHeader = originalCard?.querySelector('.flex.items-center.justify-between')
+    const originalAddButton = originalCard?.querySelector('button[aria-label^="Add Campari"]')
+    expect(originalCard?.textContent).toContain('/1 L · 25% ABV')
+    expect(originalCard?.querySelector('.sr-only')?.textContent).toBe(' ABV')
+    expect(flavouredCard?.textContent).toContain('/4×250 ml · 12.5% ABV')
+    expect(originalHeader?.contains(originalAddButton ?? null)).toBe(true)
+    expect(originalHeader?.contains(originalTitle ?? null)).toBe(false)
+    expect(originalCard?.querySelector('.line-clamp-2')).toBeNull()
+    expect(missingAttributesCard?.textContent).toContain('4-pack')
+    expect(missingAttributesCard?.textContent).not.toContain('ABV')
+    expect(missingAttributesCard?.textContent).not.toContain('×')
+    expect(missingAttributesCard?.querySelector('.line-clamp-2')).toBeNull()
   })
 })
 
@@ -467,7 +515,8 @@ describe('Offer fulfilment badges', () => {
     }
     expect(links[1].textContent?.trim()).toBe('Drinkas')
     expect(screen.queryByText(/View offer/)).toBeNull()
-    expect(within(cards[0]).getAllByRole('link', { name: /Open Drinkas website/ })[1].textContent?.trim()).toBe('Drinkas · website')
+    const websiteLink = within(cards[0]).getAllByRole('link', { name: /Open Drinkas website/ })[1]
+    expect(websiteLink.textContent?.trim()).toBe('Drinkas · website')
   })
 
   it.each([true, false])('identifies retailer search links, including legacy cached offers (metadata: %s)', (metadata) => {
@@ -566,14 +615,12 @@ describe('Offer fulfilment badges', () => {
     expect(within(card).getByText('🚚 free delivery')).toBeTruthy()
   })
 
-  it('keeps volume beside the price without volume, strength, or source chips', () => {
+  it('shows known size and strength with the package price without adding source chips', () => {
     stream([{ ...bottle, sourceId: 'pricelio' }])
     const { container } = renderSearch()
     const card = container.querySelector('article')!
 
-    expect(within(card).getByText('/ 1 L')).toBeTruthy()
-    expect(within(card).queryByText('1 L')).toBeNull()
-    expect(within(card).queryByText('25%')).toBeNull()
+    expect(card.textContent).toContain('/1 L · 25% ABV')
     expect(within(card).queryByText('via pricelio')).toBeNull()
     expect(within(card).getByText(/\+ €4\.99 delivery$/)).toBeTruthy()
   })

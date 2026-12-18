@@ -16,6 +16,10 @@ export type Offer = {
   inStock: boolean
   channel: Channel
   updatedAt: string | null
+  originalChannel?: Channel
+  shelfPriceEstimate?: boolean
+  shelfPriceEstimateEligible?: boolean
+  ean?: string | null
 }
 
 export type PickupLocation = {
@@ -82,6 +86,8 @@ export type BasketLineItem = {
   urlKind?: 'product' | 'search' | 'website'
   volumeL: number | null
   packCount: number
+  originalChannel?: Channel
+  shelfPriceEstimate?: boolean
 }
 
 export type BasketStoreAllocation = {

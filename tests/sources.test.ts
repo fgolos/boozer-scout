@@ -78,6 +78,7 @@ describe('source parsers (saved fixtures)', () => {
       volumeL: 1,
       inStock: true,
       url: 'https://drinkas.lt/lt/campari-bitter-25-vol-1l',
+      shelfPriceEstimateEligible: false,
     })
   })
 

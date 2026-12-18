@@ -9,7 +9,7 @@ export type BasketCandidate = {
   storeId: string
   storeName: string
   homepage: string
-  /** 'offline' candidates are in-store shelf prices (e.g. Maxima/Iki via Pricelio): no delivery, no fee, ever. */
+  /** 'offline' candidates are walk-in prices, including explicitly marked online-to-shelf estimates. */
   channel: Channel
   price: number
   title: string
@@ -18,6 +18,8 @@ export type BasketCandidate = {
   volumeL: number | null
   packCount: number
   pricePerL: number | null
+  originalChannel?: Channel
+  shelfPriceEstimate?: boolean
 }
 
 export type BasketItemCandidates = {
@@ -32,7 +34,7 @@ export type BasketItemCandidates = {
 /** Online and offline offers from the same retailer (e.g. Maxima's webshop vs its shelf price) are different fulfilments. */
 const storeKey = (storeId: string, channel: Channel) => `${storeId}|${channel}`
 
-/** Prefers an observed shelf price per store; otherwise keeps the online route, respecting store and size selections. */
+/** Keeps one candidate per channel so actual shelf and online routes remain independently comparable. */
 export function matchCandidates(
   query: string,
   offers: Offer[],
@@ -48,13 +50,8 @@ export function matchCandidates(
     ...DEFAULT_RANK_OPTIONS,
     sizeFilter: sizeSelection == null ? [] : typeof sizeSelection === 'number' ? [sizeSelection] : sizeSelection,
   })
-  const storesWithShelfPrice = new Set(
-    ranked.exact.filter((o) => o.channel === 'offline').map((o) => o.storeId),
-  )
   const byStoreChannel = new Map<string, RankedOffer>()
   for (const o of ranked.exact) {
-    // Keep an online observation eligible only when no matching shelf price is available.
-    if (o.channel === 'online' && storesWithShelfPrice.has(o.storeId)) continue
     const key = storeKey(o.storeId, o.channel)
     const prev = byStoreChannel.get(key)
     const unitPrice = o.shelfPerL ?? Infinity
@@ -76,6 +73,8 @@ export function matchCandidates(
       volumeL: o.volumeL,
       packCount: o.packCount,
       pricePerL: o.shelfPerL,
+      originalChannel: o.originalChannel,
+      shelfPriceEstimate: o.shelfPriceEstimate,
     }))
     .sort((a, b) => (a.pricePerL ?? Infinity) - (b.pricePerL ?? Infinity) || a.price - b.price)
   return { query, quantity, candidates, sizes: ranked.sizes }
@@ -149,6 +148,8 @@ function planFor(items: BasketItemCandidates[], assignment: BasketCandidate[], c
       urlKind: candidate.urlKind,
       volumeL: candidate.volumeL,
       packCount: candidate.packCount,
+      originalChannel: candidate.originalChannel,
+      shelfPriceEstimate: candidate.shelfPriceEstimate,
     })
     entry.subtotal = round2(entry.subtotal + lineTotal)
     byStore.set(key, entry)

@@ -38,7 +38,15 @@ const spritz: Offer = { ...bottle, title: 'Campari Spritz 0.175L', volumeL: 0.17
 
 function stream(offers: Offer[], sources: SourceState[] = []) {
   vi.mocked(useSearchStream).mockReturnValue({
-    query: search.query, sources, offers, done: true, error: null,
+    query: search.query,
+    sources,
+    offers: offers.map((offer) =>
+      offer.shelfPriceEstimateEligible === undefined
+        ? { ...offer, shelfPriceEstimateEligible: false }
+        : offer,
+    ),
+    done: true,
+    error: null,
   })
 }
 
@@ -64,6 +72,19 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Adding search results to the basket', () => {
+  it('labels catalogue prices used as shelf-price estimates', () => {
+    stream([{
+      ...bottle,
+      storeId: 'rimi',
+      storeName: 'Rimi',
+      sourceId: 'rimi',
+      shelfPriceEstimateEligible: true,
+    }])
+    renderSearch()
+
+    expect(screen.getByText('shelf-price estimate')).toBeTruthy()
+  })
+
   it('adds the search query unrestricted so the basket can compare stores and sizes', async () => {
     renderSearch()
 

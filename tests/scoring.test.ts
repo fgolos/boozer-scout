@@ -18,6 +18,7 @@ const offer = (o: Partial<Offer>): Offer => ({
   inStock: true,
   channel: 'online',
   updatedAt: null,
+  shelfPriceEstimateEligible: false,
   ...o,
 })
 
@@ -102,6 +103,59 @@ describe('rankOffers', () => {
     expect(result.exact).toHaveLength(2)
     expect(result.bestValue?.channel).toBe('offline')
     expect(result.lowestTotal?.channel).toBe('offline')
+  })
+
+  it('adds a shelf estimate for a known physical retailer when no matching shelf observation exists', () => {
+    const result = rankOffers(
+      [offer({ storeId: 'rimi', title: 'Campari Bitter 1l', shelfPriceEstimateEligible: true })],
+      q,
+      DEFAULT_RANK_OPTIONS,
+    )
+    expect(result.exact.map((o) => [o.channel, o.shelfPriceEstimate, o.originalChannel])).toEqual([
+      ['offline', true, 'online'],
+      ['online', undefined, undefined],
+    ])
+  })
+
+  it('prefers an actual shelf observation, preserves the online offer, and does not infer a store from an unknown retailer', () => {
+    const actualShelf = rankOffers(
+      [
+        offer({ storeId: 'rimi', title: 'Campari Bitter 1l', shelfPriceEstimateEligible: true }),
+        offer({ storeId: 'rimi', title: 'Campari Bitter 1l', channel: 'offline', price: 21 }),
+      ],
+      q,
+      DEFAULT_RANK_OPTIONS,
+    )
+    expect(actualShelf.exact.map((o) => [o.channel, o.price, o.shelfPriceEstimate])).toEqual([
+      ['offline', 21, undefined],
+      ['online', 20, undefined],
+    ])
+
+    const unavailableShelf = rankOffers(
+      [
+        offer({ storeId: 'rimi', title: 'Campari Bitter 1l', shelfPriceEstimateEligible: true }),
+        offer({ storeId: 'rimi', title: 'Campari Bitter 1l', channel: 'offline', inStock: false }),
+      ],
+      q,
+      DEFAULT_RANK_OPTIONS,
+    )
+    expect(unavailableShelf.exact.some((o) => o.channel === 'offline' && o.shelfPriceEstimate)).toBe(true)
+
+    const unknownStore = rankOffers(
+      [offer({ storeId: 'pickup-only-shop', shelfPriceEstimateEligible: true })],
+      q,
+      DEFAULT_RANK_OPTIONS,
+    )
+    expect(unknownStore.exact.map((o) => o.channel)).toEqual(['online'])
+  })
+
+  it('does not convert explicitly online-only offers', () => {
+    const result = rankOffers(
+      [offer({ storeId: 'drinkas', shelfPriceEstimateEligible: false })],
+      q,
+      DEFAULT_RANK_OPTIONS,
+    )
+    expect(result.exact.map((o) => o.channel)).toEqual(['online'])
   })
 
   it('filters by one or more sizes at once', () => {
@@ -257,6 +311,18 @@ describe('rankOffers', () => {
     const pinotGris = offer({ title: 'MISTY COVE Marlborough Pinot Gris 0.75l', price: 16.95, volumeL: 0.75 })
     const result = rankOffers([sauvignon, pinotGris], query, DEFAULT_RANK_OPTIONS)
     expect(result.exact.map((o) => o.title)).toEqual([sauvignon.title, pinotGris.title])
+  })
+
+  it('preserves single bottles and multipacks as distinct products', () => {
+    const first = offer({ title: 'Campari Bitter 1L', packCount: 1 })
+    const second = { ...first, sourceId: 'other', packCount: 6 }
+    expect(rankOffers([first, second], q, DEFAULT_RANK_OPTIONS).exact).toHaveLength(2)
+  })
+
+  it('preserves known distinct products when their listings have different EANs', () => {
+    const first = offer({ title: 'Campari Bitter 1L', ean: '8000040000802' })
+    const second = { ...first, sourceId: 'other', ean: '8000040000803' }
+    expect(rankOffers([first, second], q, DEFAULT_RANK_OPTIONS).exact).toHaveLength(2)
   })
 })
 

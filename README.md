@@ -157,7 +157,7 @@ npm run dev        # http://localhost:3000
 | --- | --- | --- |
 | `CACHE_TTL_HOURS` | `12` | How long search results are cached per source |
 | `CACHE_DIR` | `.cache/search` (OS temp dir on Vercel) | Where the file cache lives |
-| `NORD_SOCKS_USER` / `NORD_SOCKS_PASS` | — | NordVPN **service credentials** (Nord Account → Advanced settings → Set up manually → Service credentials — not your login). Routes Pricelio and Bottlery through a residential SOCKS5 proxy; see below. |
+| `NORD_SOCKS_USER` / `NORD_SOCKS_PASS` | — | NordVPN **service credentials** (Nord Account → Advanced settings → Set up manually → Service credentials — not your login). Routes Pricelio, Bottlery, and SmartAkcija through a residential SOCKS5 proxy; see below. |
 | `NORD_SOCKS_HOST` | `se.socks.nordhold.net:1080` | SOCKS5 proxy host:port, if you want a different NordVPN exit than Sweden |
 
 ## Deployment
@@ -167,7 +167,8 @@ deploys automatically; manual deploy: `npx vercel deploy --prod`.
 
 Known limitation: **Pricelio** (Maxima/Iki/…) and **Bottlery** sit behind Cloudflare rules that block requests from
 cloud/datacenter IPs (including Vercel's) but allow residential ones. Both are routed through a residential SOCKS5
-proxy (NordVPN's, see `NORD_SOCKS_*` above) to get around this — set those env vars in the Vercel project settings
+proxy (NordVPN's, see `NORD_SOCKS_*` above). **SmartAkcija** also returns HTTP 403 to direct Vercel requests, so its
+adapter uses the same proxy path. Set those env vars in the Vercel project settings
 too. If the proxy itself can't connect (expired credentials, a network that blocks the protocol, …), each request
 retries directly; if that also works, the store still shows results but its status chip turns amber (⚠) with the
 proxy error in the tooltip, and the failure is logged server-side — so a broken proxy won't go unnoticed even

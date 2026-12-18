@@ -40,7 +40,11 @@ function stream(offers: Offer[], sources: SourceState[] = []) {
   vi.mocked(useSearchStream).mockReturnValue({
     query: search.query,
     sources,
-    offers,
+    offers: offers.map((offer) =>
+      offer.shelfPriceEstimateEligible === undefined && offer.sourceId !== 'smartakcija'
+        ? { ...offer, shelfPriceEstimateEligible: false }
+        : offer,
+    ),
     done: true,
     error: null,
   })
@@ -95,11 +99,24 @@ describe('Adding search results to the basket', () => {
     ])
     renderSearch()
 
-    expect(screen.getByText('shelf-price estimate')).toBeTruthy()
+    expect(screen.getAllByText('shelf-price estimate')).toHaveLength(2)
     const provenanceLinks = screen.getAllByRole('link', { name: 'SmartAkcija observation' })
-    expect(provenanceLinks).toHaveLength(2)
+    expect(provenanceLinks).toHaveLength(3)
     expect(provenanceLinks[0].getAttribute('href')).toBe('https://smartakcija.lt/product/aperol-700')
-    expect(screen.getAllByText(/observed/)).toHaveLength(2)
+    expect(screen.getAllByText(/observed/)).toHaveLength(3)
+  })
+
+  it('labels catalogue prices used as shelf-price estimates', () => {
+    stream([{
+      ...bottle,
+      storeId: 'rimi',
+      storeName: 'Rimi',
+      sourceId: 'rimi',
+      shelfPriceEstimateEligible: true,
+    }])
+    renderSearch()
+
+    expect(screen.getByText('shelf-price estimate')).toBeTruthy()
   })
 
   it('adds the search query unrestricted so the basket can compare stores and sizes', async () => {

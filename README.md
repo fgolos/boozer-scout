@@ -50,6 +50,9 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
 - **In-store first** — physical-store prices from grocery chains and other sources rank before delivery listings;
   online alternatives remain available below them. Rimi's in-store Pricelio prices are included alongside its online
   listings.
+- **Shelf-price estimates** — for retailers with verified physical stores, an online catalogue price is also treated
+  as an estimate for walk-in purchases when no matching shelf observation exists. Actual shelf and online offers stay
+  separate; explicitly online-only offers are not converted. Prices and branch-level availability may differ.
 - **Search history** — recent and ⭐ pinned searches with the last best price; suggestions while typing.
   Suggestions open only when editing or pressing ArrowDown, not when focusing an unchanged query or opening results.
   The search field's clear button works on desktop and mobile, keeps the input focused and leaves current results

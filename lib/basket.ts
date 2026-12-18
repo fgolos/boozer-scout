@@ -34,7 +34,7 @@ export type BasketItemCandidates = {
 /** Online and offline offers from the same retailer (e.g. Maxima's webshop vs its shelf price) are different fulfilments. */
 const storeKey = (storeId: string, channel: Channel) => `${storeId}|${channel}`
 
-/** Prefers an observed shelf price per store; otherwise keeps the online route, respecting store and size selections. */
+/** Keeps one candidate per channel so actual shelf and online routes remain independently comparable. */
 export function matchCandidates(
   query: string,
   offers: Offer[],
@@ -50,12 +50,8 @@ export function matchCandidates(
     ...DEFAULT_RANK_OPTIONS,
     sizeFilter: sizeSelection == null ? [] : typeof sizeSelection === 'number' ? [sizeSelection] : sizeSelection,
   })
-  const storesWithShelfPrice = new Set(
-    ranked.exact.filter((o) => o.channel === 'offline').map((o) => o.storeId),
-  )
   const byStoreChannel = new Map<string, RankedOffer>()
   for (const o of ranked.exact) {
-    if (o.channel === 'online' && storesWithShelfPrice.has(o.storeId)) continue
     const key = storeKey(o.storeId, o.channel)
     const prev = byStoreChannel.get(key)
     const unitPrice = o.shelfPerL ?? Infinity

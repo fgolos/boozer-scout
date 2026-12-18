@@ -40,16 +40,16 @@ function ItemLink({ item, homepage, storeName }: { item: BasketLineItem; homepag
   const label = `Open ${storeName} ${kind === 'product' ? 'product page' : kind === 'search' ? 'search results' : 'website'} (opens in a new tab)`
   const content = (
     <>
-      <span className="min-w-0">
-        <span className="inline-flex items-baseline gap-1">
+      <span className="min-w-0 inline-flex items-center gap-1">
+        <span className="min-w-0 flex flex-col">
           <span className="truncate">
             {item.quantity > 1 && <span className="font-medium">{item.quantity} × </span>}
             {item.title}
             {item.volumeL != null && <span className="text-gray-400"> · {formatVolume(item.volumeL, item.packCount)}</span>}
           </span>
-          {destination && <span className="shrink-0 self-center text-gray-400"><ExternalLinkIcon /></span>}
+          {item.shelfPriceEstimate && <span className="text-[11px] text-amber-700">Shelf-price estimate</span>}
         </span>
-        {item.shelfPriceEstimate && <span className="block text-[11px] text-amber-700">Shelf-price estimate</span>}
+        {destination && <span className="shrink-0 self-center text-gray-400"><ExternalLinkIcon /></span>}
       </span>
       <span className="font-mono tabular-nums shrink-0">{formatEur(item.lineTotal)}</span>
     </>

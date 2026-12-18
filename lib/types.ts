@@ -19,9 +19,10 @@ export type Offer = {
   originalChannel?: Channel
   shelfPriceEstimate?: boolean
   provenanceUrl?: string
-  ean?: string | null
   validUntil?: string | null
   promotional?: boolean
+  shelfPriceEstimateEligible?: boolean
+  ean?: string | null
 }
 
 export type PickupLocation = {

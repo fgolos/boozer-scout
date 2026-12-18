@@ -48,16 +48,8 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
   city, courier delivery costs are used for online offers. Local pickup badges stay concise ("free pickup");
   city, address and pickup-point details are listed on the Stores page.
 - **In-store first** — physical-store prices from grocery chains and other sources rank before delivery listings;
-  online alternatives remain available below them. If a verified physical retailer has no matching shelf observation,
-  its online catalogue price is also shown as a shelf-price estimate. Actual shelf prices take precedence, and
-  actual shelf and online prices remain separate offers when both exist; explicitly online-only listings are not
-  converted. Rimi's in-store Pricelio prices are included alongside its online
+  online alternatives remain available below them. Rimi's in-store Pricelio prices are included alongside its online
   listings.
-- **Shelf-price estimate policy** — online catalogue prices are assumed to be available for walk-in purchases at
-  retailers with verified physical stores when no actual shelf price is available. This is a convenience for personal
-  shopping, not a price-parity or branch-stock guarantee. Online prices and provenance remain intact, and pickup points
-  or warehouses alone do not establish physical retail availability. See the Stores page for the assumption and
-  retailer-specific limitations.
 - **Search history** — recent and ⭐ pinned searches with the last best price; suggestions while typing.
   Suggestions open only when editing or pressing ArrowDown, not when focusing an unchanged query or opening results.
   The search field's clear button works on desktop and mobile, keeps the input focused and leaves current results

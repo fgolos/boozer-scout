@@ -22,10 +22,6 @@ export function parseDrinkas(html: string): Offer[] {
     const img = card.find('.image img').first()
     const stockClass = card.find('.stock-status').attr('class') ?? ''
     const size = parseSize(title)
-    const shelfPriceEstimateEligible = !card
-      .find('.promotags img[src]')
-      .toArray()
-      .some((image) => /(?:^|\/)internetu\.png(?:$|\?)/i.test($(image).attr('src') ?? ''))
     offers.push({
       storeId: 'drinkas',
       storeName: store.name,
@@ -42,7 +38,6 @@ export function parseDrinkas(html: string): Offer[] {
       inStock: !/red|out/.test(stockClass),
       channel: 'online',
       updatedAt: null,
-      shelfPriceEstimateEligible,
     })
   })
   return offers

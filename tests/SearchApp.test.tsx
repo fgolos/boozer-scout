@@ -40,11 +40,7 @@ function stream(offers: Offer[], sources: SourceState[] = []) {
   vi.mocked(useSearchStream).mockReturnValue({
     query: search.query,
     sources,
-    offers: offers.map((offer) =>
-      offer.shelfPriceEstimateEligible === undefined && offer.sourceId !== 'smartakcija'
-        ? { ...offer, shelfPriceEstimateEligible: false }
-        : offer,
-    ),
+    offers,
     done: true,
     error: null,
   })
@@ -72,18 +68,31 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Adding search results to the basket', () => {
-  it('labels estimated shelf prices and retains SmartAkcija provenance on the retailer offer', () => {
+  it('labels PROMO shelf-price estimates and retains SmartAkcija provenance', () => {
     const observedAt = '2026-12-18T03:00:00.000Z'
-    stream([{
-      ...bottle,
-      storeId: 'vynoteka',
-      storeName: 'Vynoteka',
-      sourceId: 'smartakcija',
-      url: 'https://vynoteka.lt/aperol',
-      channel: 'online',
-      updatedAt: observedAt,
-      provenanceUrl: 'https://smartakcija.lt/product/aperol-700',
-    }])
+    stream([
+      {
+        ...bottle,
+        storeId: 'vynoteka',
+        storeName: 'Vynoteka',
+        sourceId: 'smartakcija',
+        url: 'https://vynoteka.lt/aperol',
+        channel: 'online',
+        updatedAt: observedAt,
+        provenanceUrl: 'https://smartakcija.lt/product/aperol-700',
+      },
+      {
+        ...bottle,
+        storeId: 'epromo',
+        storeName: 'Promo Cash&Carry',
+        sourceId: 'smartakcija',
+        channel: 'offline',
+        originalChannel: 'online',
+        shelfPriceEstimate: true,
+        updatedAt: observedAt,
+        provenanceUrl: 'https://smartakcija.lt/product/aperol-700',
+      },
+    ])
     renderSearch()
 
     expect(screen.getByText('shelf-price estimate')).toBeTruthy()

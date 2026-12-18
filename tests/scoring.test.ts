@@ -18,7 +18,6 @@ const offer = (o: Partial<Offer>): Offer => ({
   inStock: true,
   channel: 'online',
   updatedAt: null,
-  shelfPriceEstimateEligible: false,
   ...o,
 })
 
@@ -103,61 +102,6 @@ describe('rankOffers', () => {
     expect(result.exact).toHaveLength(2)
     expect(result.bestValue?.channel).toBe('offline')
     expect(result.lowestTotal?.channel).toBe('offline')
-  })
-
-  it('adds one walk-in shelf estimate for a physical retailer when no matching shelf observation exists', () => {
-    const result = rankOffers(
-      [offer({ storeId: 'rimi', title: 'Campari Bitter 1l', price: 18.99, shelfPriceEstimateEligible: true })],
-      q,
-      DEFAULT_RANK_OPTIONS,
-    )
-    expect(result.exact).toHaveLength(2)
-    expect(result.exact.map((o) => [o.channel, o.shelfPriceEstimate, o.originalChannel])).toEqual([
-      ['offline', true, 'online'],
-      ['online', undefined, undefined],
-    ])
-    expect(result.exact.every((o) => o.price === 18.99 && o.sourceId === 'drinkas')).toBe(true)
-  })
-
-  it('prefers an actual shelf observation, preserves the online price, and does not infer a store from an unknown retailer', () => {
-    const actualShelf = rankOffers(
-      [
-        offer({ storeId: 'rimi', title: 'Campari Bitter 1l', price: 18.99, shelfPriceEstimateEligible: true }),
-        offer({ storeId: 'rimi', title: 'Campari Bitter 1l', price: 20.99, channel: 'offline' }),
-      ],
-      q,
-      DEFAULT_RANK_OPTIONS,
-    )
-    expect(actualShelf.exact.map((o) => [o.channel, o.price, o.shelfPriceEstimate])).toEqual([
-      ['offline', 20.99, undefined],
-      ['online', 18.99, undefined],
-    ])
-
-    const unavailableShelf = rankOffers(
-      [
-        offer({ storeId: 'rimi', title: 'Campari Bitter 1l', price: 18.99, shelfPriceEstimateEligible: true }),
-        offer({ storeId: 'rimi', title: 'Campari Bitter 1l', price: 20.99, channel: 'offline', inStock: false }),
-      ],
-      q,
-      DEFAULT_RANK_OPTIONS,
-    )
-    expect(unavailableShelf.exact.some((o) => o.channel === 'offline' && o.shelfPriceEstimate)).toBe(true)
-
-    const unknownStore = rankOffers(
-      [offer({ storeId: 'pickup-only-shop', shelfPriceEstimateEligible: true })],
-      q,
-      DEFAULT_RANK_OPTIONS,
-    )
-    expect(unknownStore.exact.map((o) => o.channel)).toEqual(['online'])
-  })
-
-  it('leaves explicit online-only offers online', () => {
-    const result = rankOffers(
-      [offer({ storeId: 'drinkas', shelfPriceEstimateEligible: false })],
-      q,
-      DEFAULT_RANK_OPTIONS,
-    )
-    expect(result.exact.map((o) => o.channel)).toEqual(['online'])
   })
 
   it('filters by one or more sizes at once', () => {

@@ -60,7 +60,6 @@ const offer = (volumeL: number, price: number): Offer => ({
   inStock: true,
   channel: 'online',
   updatedAt: null,
-  shelfPriceEstimateEligible: false,
 })
 
 const readyOffers = () => {

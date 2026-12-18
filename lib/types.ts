@@ -18,7 +18,6 @@ export type Offer = {
   updatedAt: string | null
   originalChannel?: Channel
   shelfPriceEstimate?: boolean
-  shelfPriceEstimateEligible?: boolean
   provenanceUrl?: string
   ean?: string | null
   validUntil?: string | null
@@ -89,6 +88,7 @@ export type BasketLineItem = {
   urlKind?: 'product' | 'search' | 'website'
   volumeL: number | null
   packCount: number
+  originalChannel?: Channel
   shelfPriceEstimate?: boolean
 }
 

@@ -1,8 +1,7 @@
 import type { MatchResult, ParsedQuery } from './match'
 import { matchOffer } from './match'
 import { normalizeText } from './normalize'
-import { getStore, STORES } from './stores'
-import { parseQuery } from './match'
+import { getStore } from './stores'
 import type { Offer, PickupLocation } from './types'
 
 export type SortMode = 'perL' | 'total'
@@ -154,59 +153,10 @@ export function dedupeOffers(offers: Offer[]): Offer[] {
   return [...seen.values()].flat()
 }
 
-export function sameOfferProduct(left: Offer, right: Offer): boolean {
-  if (
-    left.storeId !== right.storeId ||
-    left.volumeL !== right.volumeL ||
-    left.packCount !== right.packCount
-  ) {
-    return false
-  }
-  if (left.ean && right.ean) return left.ean === right.ean
-  const leftTokens = new Set(parseQuery(left.title).tokens)
-  const rightTokens = new Set(parseQuery(right.title).tokens)
-  return leftTokens.size === rightTokens.size && [...leftTokens].every((token) => rightTokens.has(token))
-}
-
-function withShelfPriceEstimates(offers: Offer[]): Offer[] {
-  const actualShelfOffers = offers.filter(
-    (offer) =>
-      offer.channel === 'offline' &&
-      !offer.shelfPriceEstimate &&
-      offer.inStock &&
-      offer.price > 0 &&
-      Number.isFinite(offer.price),
-  )
-  const retained = offers.filter(
-    (offer) =>
-      !offer.shelfPriceEstimate ||
-      !actualShelfOffers.some((shelfOffer) => sameOfferProduct(offer, shelfOffer)),
-  )
-  const onlineOffers = retained.filter(
-    (offer) =>
-      offer.channel === 'online' &&
-      offer.inStock &&
-      offer.price > 0 &&
-      Number.isFinite(offer.price) &&
-      offer.shelfPriceEstimateEligible !== false &&
-      STORES[offer.storeId]?.channels.includes('offline'),
-  )
-  const estimates = onlineOffers.flatMap((offer) => {
-    if (
-      actualShelfOffers.some((shelfOffer) => sameOfferProduct(offer, shelfOffer)) ||
-      retained.some((other) => other.shelfPriceEstimate && sameOfferProduct(offer, other))
-    ) {
-      return []
-    }
-    return [{ ...offer, channel: 'offline' as const, originalChannel: offer.channel, shelfPriceEstimate: true }]
-  })
-  return [...retained, ...estimates]
-}
-
 export function rankOffers(offers: Offer[], query: ParsedQuery, opts: RankOptions): RankedResults {
   const enriched: RankedOffer[] = []
   const keyCounts = new Map<string, number>()
-  for (const offer of dedupeOffers(withShelfPriceEstimates(offers.filter((o) => matchOffer(query, o.title) != null)))) {
+  for (const offer of dedupeOffers(offers.filter((o) => matchOffer(query, o.title) != null))) {
     const match = matchOffer(query, offer.title)
     if (!match) continue
     const ranked = enrichOffer(offer, match, opts)

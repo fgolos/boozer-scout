@@ -31,7 +31,7 @@ export async function searchSource(
   }
 
   try {
-    const result = await source.search(query, AbortSignal.timeout(timeoutMs))
+    const result = await source.search(query, AbortSignal.timeout(source.timeoutMs ?? timeoutMs))
     const offers = toOffers(result)
     const warning = warningOf(result)
     await cache.set(key, offers).catch(() => undefined)

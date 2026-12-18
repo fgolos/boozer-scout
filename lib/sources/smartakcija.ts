@@ -65,6 +65,7 @@ export type SmartAkcijaSearchResult = {
   rejected: SmartAkcijaOffer[]
   requestCount: number
   durationMs: number
+  warning?: string
 }
 
 type JsonLdOffer = {
@@ -373,16 +374,25 @@ export async function searchSmartAkcijaPrototype(query: string, signal: AbortSig
   const started = performance.now()
   const searchUrl = `${BASE}/?q=${encodeURIComponent(query)}`
   let requestCount = 0
+  let warning: string | undefined
+  const fetchOptions = {
+    viaProxy: true,
+    onFallback: (proxyErr: Error) => {
+      warning = `Residential proxy failed (${proxyErr.message}); used a direct connection instead.`
+    },
+  }
+  signal.throwIfAborted()
   requestCount += 1
-  const searchHtml = await fetchText(searchUrl, signal, 'text/html')
+  const searchHtml = await fetchText(searchUrl, signal, 'text/html', fetchOptions)
   const links = parseSmartAkcijaSearchResults(searchHtml, query)
   const parsedQuery = parseQuery(query)
   const parsedOffers: SmartAkcijaOffer[] = []
 
   for (const link of links) {
     await delay(MIN_REQUEST_GAP_MS)
+    signal.throwIfAborted()
     requestCount += 1
-    const html = await fetchText(link.url, signal, 'text/html')
+    const html = await fetchText(link.url, signal, 'text/html', fetchOptions)
     for (const offer of parseSmartAkcijaProduct(html, link.url)) {
       if (!matchOffer(parsedQuery, offer.title)) {
         offer.rejectionReasons.push('product-name-mismatch')
@@ -398,7 +408,13 @@ export async function searchSmartAkcijaPrototype(query: string, signal: AbortSig
 
   const offers = parsedOffers.filter((offer) => offer.trusted)
   const rejected = parsedOffers.filter((offer) => !offer.trusted)
-  return { offers, rejected, requestCount, durationMs: Math.round(performance.now() - started) }
+  return {
+    offers,
+    rejected,
+    requestCount,
+    durationMs: Math.round(performance.now() - started),
+    ...(warning ? { warning } : {}),
+  }
 }
 
 export function isSameSmartAkcijaOffer(left: SmartAkcijaOffer, right: Offer): boolean {
@@ -443,13 +459,15 @@ export function mapSmartAkcijaOffer(offer: SmartAkcijaOffer): Offer | null {
 export const smartakcija: SourceAdapter = {
   id: 'smartakcija',
   name: 'SmartAkcija',
+  timeoutMs: 20_000,
   cacheVersion: 1,
   isOfferFresh: isCachedSmartAkcijaOfferFresh,
   async search(query, signal) {
-    const { offers } = await searchSmartAkcijaPrototype(query, signal)
-    return offers.flatMap((offer) => {
+    const { offers, warning } = await searchSmartAkcijaPrototype(query, signal)
+    const mappedOffers = offers.flatMap((offer) => {
       const mapped = mapSmartAkcijaOffer(offer)
       return mapped ? [mapped] : []
     })
+    return warning ? { offers: mappedOffers, warning } : mappedOffers
   },
 }

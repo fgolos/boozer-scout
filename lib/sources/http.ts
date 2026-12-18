@@ -7,6 +7,7 @@ export type SearchPayload = { offers: Offer[]; warning?: string }
 export type SourceAdapter = {
   id: string
   name: string
+  timeoutMs?: number
   /** Bump when cached offer semantics change, without invalidating unrelated sources. */
   cacheVersion?: number
   /** Revalidate offers whose observation can expire before the source cache entry does. */

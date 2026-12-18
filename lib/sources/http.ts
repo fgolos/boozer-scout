@@ -9,6 +9,8 @@ export type SourceAdapter = {
   name: string
   /** Bump when cached offer semantics change, without invalidating unrelated sources. */
   cacheVersion?: number
+  /** Revalidate offers whose observation can expire before the source cache entry does. */
+  isOfferFresh?: (offer: Offer, now: Date) => boolean
   search: (query: string, signal: AbortSignal) => Promise<Offer[] | SearchPayload>
 }
 

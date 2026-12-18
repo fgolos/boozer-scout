@@ -38,7 +38,15 @@ const spritz: Offer = { ...bottle, title: 'Campari Spritz 0.175L', volumeL: 0.17
 
 function stream(offers: Offer[], sources: SourceState[] = []) {
   vi.mocked(useSearchStream).mockReturnValue({
-    query: search.query, sources, offers, done: true, error: null,
+    query: search.query,
+    sources,
+    offers: offers.map((offer) =>
+      offer.shelfPriceEstimateEligible === undefined && offer.sourceId !== 'smartakcija'
+        ? { ...offer, shelfPriceEstimateEligible: false }
+        : offer,
+    ),
+    done: true,
+    error: null,
   })
 }
 
@@ -64,6 +72,27 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Adding search results to the basket', () => {
+  it('labels estimated shelf prices and retains SmartAkcija provenance on the retailer offer', () => {
+    const observedAt = '2026-12-18T03:00:00.000Z'
+    stream([{
+      ...bottle,
+      storeId: 'vynoteka',
+      storeName: 'Vynoteka',
+      sourceId: 'smartakcija',
+      url: 'https://vynoteka.lt/aperol',
+      channel: 'online',
+      updatedAt: observedAt,
+      provenanceUrl: 'https://smartakcija.lt/product/aperol-700',
+    }])
+    renderSearch()
+
+    expect(screen.getByText('shelf-price estimate')).toBeTruthy()
+    const provenanceLinks = screen.getAllByRole('link', { name: 'SmartAkcija observation' })
+    expect(provenanceLinks).toHaveLength(2)
+    expect(provenanceLinks[0].getAttribute('href')).toBe('https://smartakcija.lt/product/aperol-700')
+    expect(screen.getAllByText(/observed/)).toHaveLength(2)
+  })
+
   it('adds the search query unrestricted so the basket can compare stores and sizes', async () => {
     renderSearch()
 

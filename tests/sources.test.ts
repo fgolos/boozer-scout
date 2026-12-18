@@ -9,6 +9,7 @@ import { parsePrike } from '@/lib/sources/prike'
 import { parseRimi } from '@/lib/sources/rimi'
 import {
   isSameSmartAkcijaOffer,
+  mapSmartAkcijaOffer,
   matchesSmartAkcijaProduct,
   parseSmartAkcijaProduct,
   parseSmartAkcijaSearchResults,
@@ -84,6 +85,7 @@ describe('source parsers (saved fixtures)', () => {
       volumeL: 1,
       inStock: true,
       url: 'https://drinkas.lt/lt/campari-bitter-25-vol-1l',
+      shelfPriceEstimateEligible: false,
     })
   })
 
@@ -245,6 +247,37 @@ describe('source parsers (saved fixtures)', () => {
     expect(isSameSmartAkcijaOffer({ ...vynoteka, title: 'APEROL SPRITZ 9%, 0,7 l' }, existing)).toBe(false)
     expect(isSameSmartAkcijaOffer({ ...vynoteka, channel: 'unknown' }, existing)).toBe(false)
     expect(isSameSmartAkcijaOffer({ ...vynoteka, volumeL: 1 }, existing)).toBe(false)
+  })
+
+  it('maps trusted SmartAkcija offers to Vynoteka and in-store Promo while preserving source details', () => {
+    const offers = parseSmartAkcijaProduct(
+      fixture('smartakcija-product.html'),
+      'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      new Date('2026-12-18T12:00:00.000Z'),
+    )
+    const vynoteka = mapSmartAkcijaOffer(offers.find((offer) => offer.storeId === 'vynoteka')!)!
+    const promo = mapSmartAkcijaOffer(offers.find((offer) => offer.storeId === 'epromo')!)!
+    const gruste = offers.find((offer) => offer.storeId === 'gruste')!
+
+    expect(vynoteka).toMatchObject({
+      sourceId: 'smartakcija',
+      storeId: 'vynoteka',
+      channel: 'online',
+      price: 15.99,
+      ean: '8002230000302',
+      updatedAt: '2026-12-18T03:00:00.000Z',
+      provenanceUrl: 'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      url: expect.stringContaining('vynoteka.lt'),
+    })
+    expect(promo).toMatchObject({
+      storeId: 'epromo',
+      channel: 'offline',
+      originalChannel: 'online',
+      shelfPriceEstimate: true,
+      promotional: true,
+      validUntil: '2026-12-20T23:59:59.999Z',
+    })
+    expect(mapSmartAkcijaOffer(gruste)).toBeNull()
   })
 })
 

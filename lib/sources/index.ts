@@ -6,8 +6,9 @@ import type { SourceAdapter } from './http'
 import { pricelio } from './pricelio'
 import { prike } from './prike'
 import { rimi } from './rimi'
+import { smartakcija } from './smartakcija'
 import { anereta, bottlery, winemaker } from './woocommerce'
 
 export type { SourceAdapter }
 
-export const SOURCES: SourceAdapter[] = [pricelio, rimi, drinkas, gerimas, anereta, bottlery, balticxl, amberdrinks, prike, winemaker]
+export const SOURCES: SourceAdapter[] = [pricelio, rimi, drinkas, gerimas, anereta, bottlery, balticxl, amberdrinks, prike, winemaker, smartakcija]

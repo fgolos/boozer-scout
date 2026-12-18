@@ -24,7 +24,9 @@ export async function searchSource(
   if (!refresh) {
     const hit = await cache.get<Offer[]>(key, ttlMs)
     if (hit) {
-      return { ...base, status: 'ok', offers: hit.value, cached: true, fetchedAt: hit.storedAt, durationMs: Date.now() - started }
+      const { isOfferFresh } = source
+      const offers = isOfferFresh ? hit.value.filter((offer) => isOfferFresh(offer, new Date())) : hit.value
+      return { ...base, status: 'ok', offers, cached: true, fetchedAt: hit.storedAt, durationMs: Date.now() - started }
     }
   }
 

@@ -17,6 +17,16 @@ export default function StoresPage() {
     <div className="min-h-screen">
       <PageHeader title="Stores" />
       <main className="max-w-2xl mx-auto px-2 pt-5 pb-16 space-y-5">
+        <section className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <h2 className="font-semibold">Shelf-price estimates</h2>
+          <p className="mt-1">
+            When a retailer has verified physical stores but Boozer Scout has no matching shelf observation, its online
+            catalogue price is also treated as an estimate for a walk-in purchase. Actual shelf prices take precedence;
+            online offers remain separate, and explicitly online-only offers are not converted. This is a personal
+            shopping assumption, not a price or branch-stock guarantee. Pickup points or warehouses alone do not count
+            as evidence of physical retail availability.
+          </p>
+        </section>
         <section className="space-y-2">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-400">Delivery terms used for ranking</h2>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -30,7 +40,7 @@ export default function StoresPage() {
                 </div>
                 <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-sm [&>dd]:text-right">
                   <dt className="text-gray-500">Delivery</dt>
-                  <dd className="font-mono">{s.shipping.deliveryFee != null ? formatEur(s.shipping.deliveryFee) : `~${formatEur(ESTIMATED_DELIVERY_FEE)} (est.)`}</dd>
+                  <dd className="font-mono">{!s.channels.includes('online') ? '—' : s.shipping.deliveryFee != null ? formatEur(s.shipping.deliveryFee) : `~${formatEur(ESTIMATED_DELIVERY_FEE)} (est.)`}</dd>
                   <dt className="text-gray-500">Free over</dt>
                   <dd className="font-mono">{s.shipping.freeOver != null ? formatEur(s.shipping.freeOver) : '—'}</dd>
                   <dt className="text-gray-500">Min. order</dt>

@@ -15,7 +15,7 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
 
 ## Features
 
-- **One search, many stores** — 10 sources queried in parallel, results stream in live with per-source status.
+- **One search, many stores** — 11 sources queried in parallel, results stream in live with per-source status.
 - **Fair comparison** — normalises bottle sizes and multipacks, ranks in-store prices first and keeps
   online alternatives visible; optionally compare €/L or €/bottle with delivery included, and see
   free-delivery order thresholds (not the amount left to add), minimum orders and small-basket fees.
@@ -48,8 +48,16 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
   city, courier delivery costs are used for online offers. Local pickup badges stay concise ("free pickup");
   city, address and pickup-point details are listed on the Stores page.
 - **In-store first** — physical-store prices from grocery chains and other sources rank before delivery listings;
-  online alternatives remain available below them. Rimi's in-store Pricelio prices are included alongside its online
+  online alternatives remain available below them. If a verified physical retailer has no matching shelf observation,
+  its online catalogue price is also shown as a shelf-price estimate. Actual shelf prices take precedence, and
+  actual shelf and online prices remain separate offers when both exist; explicitly online-only listings are not
+  converted. Rimi's in-store Pricelio prices are included alongside its online
   listings.
+- **Shelf-price estimate policy** — online catalogue prices are assumed to be available for walk-in purchases at
+  retailers with verified physical stores when no actual shelf price is available. This is a convenience for personal
+  shopping, not a price-parity or branch-stock guarantee. Online prices and provenance remain intact, and pickup points
+  or warehouses alone do not establish physical retail availability. See the Stores page for the assumption and
+  retailer-specific limitations.
 - **Search history** — recent and ⭐ pinned searches with the last best price; suggestions while typing.
   Suggestions open only when editing or pressing ArrowDown, not when focusing an unchanged query or opening results.
   The search field's clear button works on desktop and mobile, keeps the input focused and leaves current results
@@ -107,10 +115,10 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
 | [Amber Drinks](https://www.amberdrinks.lt) | Amber Drinks | Magento HTML search page |
 | [Prike](https://prikeshop.lt) | Prike | WooCommerce Store API |
 | [Wine Maker](https://winemaker.lt) | Wine Maker | WooCommerce Store API |
+| [SmartAkcija](https://smartakcija.lt/stipriojo-alkoholio-kainos) | Vynoteka, Promo Cash&Carry | Server-rendered product pages and structured offers |
 
-* whatever chains Pricelio happens to cover for a given product. Promo Cash&Carry (epromo.lt) is one of
-them, but **only for non-alcoholic items** (tonic, soda) — confirmed it never returns alcohol for this
-chain even though epromo.lt does stock spirits; see the "revisit later" list below.
+* whatever chains Pricelio happens to cover for a given product. Its Promo Cash&Carry coverage is limited to
+non-alcoholic items; SmartAkcija adds alcohol offers for Promo and Vynoteka.
 
 Delivery fees used for ranking are on the in-app **Stores** page (`lib/stores.ts`, with source links).
 They assume a Vilnius courier delivery; when a store's fee is unknown a typical €4.99 is assumed and
@@ -123,17 +131,13 @@ e.g. "sauvignon blanc"). Prike and Wine Maker add dedicated, wine-heavy catalogu
 (via Pricelio) and the existing liquor shops, all of which already carry mainstream wine.
 
 **Not covered (yet):** Barbora directly (bot-protected; its prices do arrive via Pricelio, see above),
-Vynoteka (internal API hangs), Krepza and KurPigiausia (client-rendered), Norfa directly (no regular-price alcohol
+Vynoteka directly (its internal API hangs; SmartAkcija provides supplemental offers), Krepza and KurPigiausia (client-rendered), Norfa directly (no regular-price alcohol
 feed found; see below), and Lidl directly (no public prices).
 
 **Revisit later:**
 - **Norfa** (checked 2026-12-18) — public promotional catalogues exist, and Pricelio has limited Norfa coverage,
   but none of the six tested beverages (Aperol, Campari, Buffalo Trace, Jameson, Bacardi Carta Blanca, Coca-Cola)
   returned a Norfa price. Revisit when verified Norfa alcohol prices become available.
-- **Promo Cash&Carry (epromo.lt)** — Cloudflare-blocked like Bottlery, *and* prices are only visible to
-  logged-in accounts, which is a bigger lift (and a different risk profile, using personal credentials) than
-  the other adapters. Pricelio covers the chain but excludes all its alcohol, so it's effectively not a
-  usable liquor source today — only occasionally useful for mixers.
 - **Sangaida.lt** — custom-built, client-rendered front end; no spirits anyway (mixers/syrups only), worth a
   look if that category gets added.
 

@@ -4,6 +4,8 @@ import path from 'node:path'
 import { FileCache } from '@/lib/cache'
 import { searchAll, searchSource } from '@/lib/search'
 import type { SourceAdapter } from '@/lib/sources'
+import { smartakcija } from '@/lib/sources/smartakcija'
+import type { Offer } from '@/lib/types'
 
 const adapter = (id: string, impl: SourceAdapter['search']): SourceAdapter => ({ id, name: id, search: impl })
 
@@ -35,6 +37,31 @@ describe('searchSource', () => {
     expect(search).toHaveBeenCalledTimes(2)
     expect((await searchSource({ ...src, cacheVersion: 2 }, 'Campari', { cache, ttlMs: 60_000 })).cached).toBe(true)
     expect(search).toHaveBeenCalledTimes(2)
+  })
+
+  it('revalidates cached SmartAkcija observations and expires invalid promotions', async () => {
+    const freshOffer: Offer = {
+      storeId: 'vynoteka', storeName: 'Vynoteka', sourceId: 'smartakcija', title: 'Campari 1L',
+      url: 'https://vynoteka.lt/campari', imageUrl: null, price: 20, regularPrice: null, volumeL: 1,
+      packCount: 1, abv: 25, inStock: true, channel: 'online',
+      updatedAt: new Date().toISOString(), promotional: false,
+    }
+    const staleOffer = {
+      ...freshOffer,
+      title: 'Aperol 700 ml',
+      updatedAt: new Date(Date.now() - 49 * 60 * 60 * 1000).toISOString(),
+    }
+    const expiredPromotion = {
+      ...freshOffer,
+      title: 'Jameson 700 ml',
+      promotional: true,
+      validUntil: new Date(Date.now() - 1).toISOString(),
+    }
+    await cache.set('v1:smartakcija:campari', [freshOffer, staleOffer, expiredPromotion])
+
+    const result = await searchSource(smartakcija, 'Campari', { cache, ttlMs: 12 * 60 * 60 * 1000 })
+
+    expect(result).toMatchObject({ status: 'ok', cached: true, offers: [freshOffer] })
   })
 
   it('reports errors and timeouts without throwing', async () => {

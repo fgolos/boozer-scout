@@ -94,6 +94,7 @@ export function FulfilmentBadges({ offer: o, includeShipping = false }: { offer:
       <Badge tone={o.fulfilment === 'pickup' ? 'green' : 'gray'}>
         {fulfilmentIcon(o.fulfilment)} {shippingLabel(o, includeShipping)}
       </Badge>
+      {o.shelfPriceEstimate && <Badge tone="amber">shelf-price estimate</Badge>}
       {o.fulfilment === 'pickup' && o.deliveryCost > 0 && (
         <Badge>or 🚚 +{formatEur(o.deliveryCost)} delivery</Badge>
       )}
@@ -131,6 +132,9 @@ export default function OfferCard({
   const destinationKind = o.url ? (o.urlKind ?? (o.sourceId === 'pricelio' ? 'search' : 'product')) : 'website'
   const destinationLabel = destinationKind === 'product' ? 'product page' : destinationKind === 'search' ? 'search results' : 'website'
   const linkLabel = `Open ${o.storeName} ${destinationLabel} (opens in a new tab)`
+  const observedAt = o.updatedAt && Number.isFinite(Date.parse(o.updatedAt))
+    ? new Date(o.updatedAt).toLocaleString()
+    : null
 
   return (
     <article
@@ -200,6 +204,14 @@ export default function OfferCard({
         <div className="break-words text-sm font-medium text-gray-900">
           <TitleWords title={o.title} onHideWord={onHideWord} getHideWordCount={getHideWordCount} />
         </div>
+        {o.provenanceUrl && (
+          <p className="mt-0.5 text-[11px] text-gray-500">
+            <a href={o.provenanceUrl} target="_blank" rel="noopener noreferrer" className="text-indigo-500 hover:underline">
+              SmartAkcija observation
+            </a>
+            {observedAt && ` · observed ${observedAt}`}
+          </p>
+        )}
 
         {/* Hero row: €/L is the primary number (what you compare bottles by); €/bottle is secondary context. */}
         <div className="mt-1.5 flex items-baseline gap-x-2 gap-y-1 flex-wrap">

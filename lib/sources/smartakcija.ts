@@ -5,7 +5,7 @@ import { matchOffer, parseQuery, tokenize } from '../match'
 import { normalizeText, parseAbv, parsePrice, parseSize } from '../normalize'
 import { storeIdFromName, STORES } from '../stores'
 import type { Channel, Offer } from '../types'
-import { absoluteUrl, fetchText } from './http'
+import { absoluteUrl, fetchText, type SourceAdapter } from './http'
 
 const BASE = 'https://smartakcija.lt'
 const MAX_PRODUCT_PAGES = 4
@@ -324,7 +324,7 @@ export function parseSmartAkcijaProduct(html: string, provenanceUrl: string, now
     return {
       storeId: identity.id,
       storeName: identity.name,
-      sourceId: 'smartakcija-prototype',
+      sourceId: 'smartakcija',
       title,
       url: retailerUrl,
       urlKind: retailerUrl?.startsWith(`${BASE}/`) ? 'website' : 'product',
@@ -416,3 +416,40 @@ export const smartakcijaPrototype = {
 }
 
 export const SMARTAKCIJA_FRESHNESS_MS = FRESHNESS_MS
+
+const INCLUDED_RETAILERS = new Set(['epromo', 'vynoteka'])
+
+function isCachedSmartAkcijaOfferFresh(offer: Offer, now: Date): boolean {
+  if (!offer.updatedAt) return false
+  const observedAt = Date.parse(offer.updatedAt)
+  const age = now.getTime() - observedAt
+  if (!Number.isFinite(observedAt) || age < 0 || age > FRESHNESS_MS) return false
+  if (!offer.promotional) return true
+  const validUntil = offer.validUntil ? Date.parse(offer.validUntil) : Number.NaN
+  return Number.isFinite(validUntil) && validUntil >= now.getTime()
+}
+
+export function mapSmartAkcijaOffer(offer: SmartAkcijaOffer): Offer | null {
+  if (!INCLUDED_RETAILERS.has(offer.storeId) || offer.channel !== 'online') return null
+  const isPromoEstimate = offer.storeId === 'epromo'
+  return {
+    ...offer,
+    sourceId: 'smartakcija',
+    channel: isPromoEstimate ? 'offline' : 'online',
+    ...(isPromoEstimate ? { originalChannel: 'online', shelfPriceEstimate: true } : {}),
+  }
+}
+
+export const smartakcija: SourceAdapter = {
+  id: 'smartakcija',
+  name: 'SmartAkcija',
+  cacheVersion: 1,
+  isOfferFresh: isCachedSmartAkcijaOfferFresh,
+  async search(query, signal) {
+    const { offers } = await searchSmartAkcijaPrototype(query, signal)
+    return offers.flatMap((offer) => {
+      const mapped = mapSmartAkcijaOffer(offer)
+      return mapped ? [mapped] : []
+    })
+  },
+}

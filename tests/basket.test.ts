@@ -17,6 +17,7 @@ const offer = (o: Partial<Offer>): Offer => ({
   inStock: true,
   channel: 'online',
   updatedAt: null,
+  shelfPriceEstimateEligible: false,
   ...o,
 })
 
@@ -118,13 +119,14 @@ describe('matchCandidates', () => {
     expect(matchCandidates('Campari', offers, 1).candidates.map((candidate) => candidate.price)).toEqual([25])
   })
 
-  it('prefers a shelf-price candidate when a retailer has both channels for the selected item', () => {
+  it('keeps observed shelf and online routes as separate candidates for the selected item', () => {
     const result = matchCandidates('Campari', [
       offer({ storeId: 'maxima', sourceId: 'pricelio', title: 'Campari 1l', price: 19.99, channel: 'offline' }),
       offer({ storeId: 'maxima', sourceId: 'pricelio', title: 'Campari 1l', price: 21.99, channel: 'online' }),
     ])
     expect(result.candidates.map((candidate) => [candidate.storeId, candidate.channel, candidate.price])).toEqual([
       ['maxima', 'offline', 19.99],
+      ['maxima', 'online', 21.99],
     ])
   })
 
@@ -139,7 +141,26 @@ describe('matchCandidates', () => {
     expect(result.sizes).toEqual([0.7, 1])
   })
 
-  it('restricts a locked item to its selected retailer and prefers its observed shelf price', () => {
+  it('offers an estimated walk-in route alongside the real online route when no shelf observation exists', () => {
+    const result = matchCandidates('Campari', [
+      offer({
+        storeId: 'vynoteka',
+        storeName: 'Vynoteka',
+        title: 'Campari Bitter 1l',
+        price: 20,
+        shelfPriceEstimateEligible: true,
+      }),
+    ])
+    expect(result.candidates.map((candidate) => [candidate.channel, candidate.shelfPriceEstimate])).toEqual([
+      ['offline', true],
+      ['online', undefined],
+    ])
+    const [plan] = optimizeBasket([result], null)
+    expect(plan.allocations[0].channel).toBe('offline')
+    expect(plan.allocations[0].items[0].shelfPriceEstimate).toBe(true)
+  })
+
+  it('restricts a locked item to its selected retailer while preserving both available channels', () => {
     const result = matchCandidates('Campari', [
       offer({ storeId: 'maxima', price: 19.99, channel: 'offline' }),
       offer({ storeId: 'maxima', price: 21.99, channel: 'online' }),
@@ -147,6 +168,7 @@ describe('matchCandidates', () => {
     ], 1, 1, 'maxima')
     expect(result.candidates.map((candidate) => [candidate.storeId, candidate.channel])).toEqual([
       ['maxima', 'offline'],
+      ['maxima', 'online'],
     ])
   })
 
@@ -176,6 +198,14 @@ describe('storeFee', () => {
     expect(storeFee('balticxl', 29.99, null, 'online')).toBeNull()
     expect(storeFee('balticxl', 29.99, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'pickup' })
     expect(storeFee('balticxl', 55, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'pickup' })
+  })
+
+  it('uses the verified Vynoteka delivery and pickup rules without charging for shelf estimates', () => {
+    expect(storeFee('vynoteka', 10, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'pickup' })
+    expect(storeFee('vynoteka', 4, 'Vilnius', 'online')).toBeNull()
+    expect(storeFee('vynoteka', 20, null, 'online')).toEqual({ fee: 2.99, mode: 'delivery' })
+    expect(storeFee('vynoteka', 51, null, 'online')).toEqual({ fee: 0, mode: 'delivery' })
+    expect(storeFee('epromo', 10, null, 'offline')).toEqual({ fee: 0, mode: 'store' })
   })
 })
 

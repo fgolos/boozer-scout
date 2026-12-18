@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "cheerio": "^1.1.2",
-    "next": "^16.2.4",
+    "next": "^16.5.3",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "socks-proxy-agent": "^10.1.0"

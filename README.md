@@ -123,10 +123,13 @@ e.g. "sauvignon blanc"). Prike and Wine Maker add dedicated, wine-heavy catalogu
 (via Pricelio) and the existing liquor shops, all of which already carry mainstream wine.
 
 **Not covered (yet):** Barbora directly (bot-protected; its prices do arrive via Pricelio, see above),
-Vynoteka (internal API hangs), Krepza and KurPigiausia (client-rendered), Norfa and Lidl directly (no public
-prices).
+Vynoteka (internal API hangs), Krepza and KurPigiausia (client-rendered), Norfa directly (no regular-price alcohol
+feed found; see below), and Lidl directly (no public prices).
 
 **Revisit later:**
+- **Norfa** (checked 2026-12-18) — public promotional catalogues exist, and Pricelio has limited Norfa coverage,
+  but none of the six tested beverages (Aperol, Campari, Buffalo Trace, Jameson, Bacardi Carta Blanca, Coca-Cola)
+  returned a Norfa price. Revisit when verified Norfa alcohol prices become available.
 - **Promo Cash&Carry (epromo.lt)** — Cloudflare-blocked like Bottlery, *and* prices are only visible to
   logged-in accounts, which is a bigger lift (and a different risk profile, using personal credentials) than
   the other adapters. Pricelio covers the chain but excludes all its alcohol, so it's effectively not a

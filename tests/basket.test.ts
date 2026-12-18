@@ -173,7 +173,8 @@ describe('storeFee', () => {
   })
 
   it('returns null when no fulfilment route meets the store’s minimum order', () => {
-    expect(storeFee('balticxl', 29.99, 'Vilnius', 'online')).toBeNull()
+    expect(storeFee('balticxl', 29.99, null, 'online')).toBeNull()
+    expect(storeFee('balticxl', 29.99, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'pickup' })
     expect(storeFee('balticxl', 55, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'pickup' })
   })
 })
@@ -198,7 +199,7 @@ describe('optimizeBasket', () => {
       offer({ title: 'Amaro Averna 1L', price: 30.39 }),
       offer({ storeId: 'balticxl', title: 'Amaro Averna 1L', price: 29.99 }),
     ]
-    const [single] = optimizeBasket([matchCandidates('Amaro Averna', offers, 1)], 'Vilnius')
+    const [single] = optimizeBasket([matchCandidates('Amaro Averna', offers, 1)], null)
     expect(single.allocations[0].storeId).toBe('drinkas')
     const [double] = optimizeBasket([matchCandidates('Amaro Averna', offers, 1, 2)], 'Vilnius')
     expect(double.storeCount).toBe(1)
@@ -247,7 +248,7 @@ describe('optimizeBasket', () => {
       offer({ title: 'Amaro Averna 700ml', volumeL: 0.7, price: 23.99 }),
       offer({ storeId: 'balticxl', title: 'Amaro Averna 1L', price: 29.99 }),
     ], 1)
-    expect(optimizeBasket([selected], 'Vilnius')[0].total).toBe(35.38)
+    expect(optimizeBasket([selected], 'Vilnius')[0].total).toBe(29.99)
   })
 
   const items = (): BasketItemCandidates[] => [

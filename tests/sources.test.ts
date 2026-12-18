@@ -84,7 +84,8 @@ describe('source parsers (saved fixtures)', () => {
   it('baltic xl html', () => {
     const offers = parseBalticXl(fixture('balticxl.html'))
     const matchingOffers = offers.filter((o) => o.title === 'Aperityvas-Campari Bitter 25% 1L')
-    expect(matchingOffers).toHaveLength(2)
+    expect(matchingOffers).toHaveLength(1)
+    expect(offers.every((offer) => offer.channel === 'online')).toBe(true)
     expect(matchingOffers[0]).toMatchObject({
       price: 30.49,
       volumeL: 1,
@@ -92,7 +93,6 @@ describe('source parsers (saved fixtures)', () => {
       channel: 'online',
       url: 'https://www.balticxl.lt/aperityvas-campari-bitter-25-1l',
     })
-    expect(matchingOffers[1]).toMatchObject({ price: 30.49, channel: 'offline' })
   })
 
   it('amberdrinks html', () => {

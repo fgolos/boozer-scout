@@ -160,12 +160,18 @@ describe('rankOffers', () => {
       expect(b.fulfilment).toBe('pickup')
       expect(b.effectiveTotal).toBe(21.99)
       expect(b.pickupHere?.address).toMatch(/Pelesos/)
-      expect(b.belowMinOrder).toBe(50)
+      expect(b.belowMinOrder).toBeNull()
       expect(b.freeShippingFrom).toBeNull()
       const rm = r.exact.find((o) => o.storeId === 'rimi')!
       expect(rm.fulfilment).toBe('pickup')
       expect(rm.belowMinOrder).toBeNull() // pickup minimum is 19.99, not the 29.99 delivery minimum
       expect(r.bestValue?.storeId).toBe('balticxl')
+    })
+
+    it('keeps BalticXL delivery minimums when pickup is unavailable', () => {
+      const b = rankOffers([baltic], q, { ...DEFAULT_RANK_OPTIONS, city: null }).exact[0]
+      expect(b.fulfilment).toBe('delivery')
+      expect(b.belowMinOrder).toBe(50)
     })
 
     it('uses free Amber Drinks and Bottlery store pickup in supported cities', () => {

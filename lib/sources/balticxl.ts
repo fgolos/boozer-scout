@@ -50,7 +50,7 @@ export function parseBalticXl(html: string): Offer[] {
       channel: 'online',
       updatedAt: null,
     }
-    offers.push(onlineOffer, { ...onlineOffer, channel: 'offline' })
+    offers.push(onlineOffer)
   })
   return offers
 }
@@ -58,7 +58,7 @@ export function parseBalticXl(html: string): Offer[] {
 export const balticxl: SourceAdapter = {
   id: 'balticxl',
   name: getStore('balticxl').name,
-  cacheVersion: 2,
+  cacheVersion: 3,
   async search(query, signal) {
     return parseBalticXl(await fetchText(getStore('balticxl').searchUrl!(query), signal))
   },

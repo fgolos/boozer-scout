@@ -317,6 +317,8 @@ keep/change/remove decision; do not remove bars merely on aesthetic preference.
 **Legacy ideas:** Vynoteka, Barbora direct, Vyno klubas, and the README's source-specific
 revisit notes.
 
+**Current prototype:** [#10 - Evaluate SmartAkcija as a supplemental price source](https://github.com/fgolos/boozer-scout/issues/10).
+
 **Done when:** Record feasibility, lawful/public access constraints, incremental coverage,
 maintenance cost, and a proceed/defer/reject decision for each candidate. Research completion
 does not imply an adapter was shipped; create separate scoped items for approved integrations.

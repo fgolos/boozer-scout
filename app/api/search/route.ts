@@ -6,7 +6,7 @@ import type { SearchStreamEvent } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-// Sources time out after 10 s each and run in parallel; leave headroom for slow cold starts.
+// Sources run in parallel; SmartAkcija gets 20 s for paced proxy requests, leaving room for cold starts.
 export const maxDuration = 30
 
 const cache = new FileCache(defaultCacheDir())

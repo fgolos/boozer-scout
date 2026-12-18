@@ -106,7 +106,7 @@ the issue and mark it Ready in Project #1.
 - [ ] **PD-22: User-set price alerts** | New
 - [ ] **PD-23: Convenience-aware optimisation** | New
 - [ ] **PD-24: Price-bar design experiment** | New
-- [ ] **PD-25: Source expansion feasibility** | New
+- **PD-25: Source expansion feasibility** - [#10](https://github.com/fgolos/boozer-scout/issues/10)
 - [ ] **PD-26: Shared production cache** | New
 
 ## Item scopes and acceptance criteria
@@ -318,6 +318,8 @@ keep/change/remove decision; do not remove bars merely on aesthetic preference.
 revisit notes.
 
 **Current integration:** [#10 - Integrate SmartAkcija as a supplemental price source](https://github.com/fgolos/boozer-scout/issues/10).
+
+**Production status (2026-12-18):** Direct SmartAkcija requests from Vercel returned HTTP 403. The owner explicitly confirmed that Boozer Scout may route SmartAkcija requests through the existing NordVPN SOCKS5 proxy. An uncached local `/api/search?q=Aperol` using that proxy returned four fresh offers for Vynoteka and ePROMO with provenance in 13.6 seconds. A follow-up change to use the proxy and allow a 20-second source timeout is prepared locally but is not deployed; repeat the production smoke test before treating SmartAkcija as operational. No independent legal review is claimed.
 
 **Done when:** Record feasibility, lawful/public access constraints, incremental coverage,
 maintenance cost, and a proceed/defer/reject decision for each candidate. Research alone does

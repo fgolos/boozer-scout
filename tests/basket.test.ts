@@ -141,6 +141,30 @@ describe('matchCandidates', () => {
     expect(result.sizes).toEqual([0.7, 1])
   })
 
+  it('preserves the PROMO shelf-estimate channel and source channel in the basket plan', () => {
+    const result = matchCandidates('Campari', [
+      offer({
+        storeId: 'epromo',
+        storeName: 'Promo Cash&Carry',
+        sourceId: 'smartakcija',
+        title: 'Campari Bitter 1l',
+        price: 20,
+        channel: 'offline',
+        originalChannel: 'online',
+        shelfPriceEstimate: true,
+      }),
+    ])
+    expect(result.candidates).toMatchObject([
+      { channel: 'offline', originalChannel: 'online', shelfPriceEstimate: true },
+    ])
+    const [plan] = optimizeBasket([result], null)
+    expect(plan.allocations[0].channel).toBe('offline')
+    expect(plan.allocations[0].items[0]).toMatchObject({
+      originalChannel: 'online',
+      shelfPriceEstimate: true,
+    })
+  })
+
   it('keeps an estimated walk-in route alongside the actual online route when no shelf observation exists', () => {
     const result = matchCandidates('Campari', [
       offer({
@@ -201,6 +225,14 @@ describe('storeFee', () => {
     expect(storeFee('balticxl', 29.99, null, 'online')).toBeNull()
     expect(storeFee('balticxl', 29.99, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'pickup' })
     expect(storeFee('balticxl', 55, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'pickup' })
+  })
+
+  it('uses the verified Vynoteka delivery and pickup rules without charging for shelf estimates', () => {
+    expect(storeFee('vynoteka', 10, 'Vilnius', 'online')).toEqual({ fee: 0, mode: 'pickup' })
+    expect(storeFee('vynoteka', 4, 'Vilnius', 'online')).toBeNull()
+    expect(storeFee('vynoteka', 20, null, 'online')).toEqual({ fee: 2.99, mode: 'delivery' })
+    expect(storeFee('vynoteka', 51, null, 'online')).toEqual({ fee: 0, mode: 'delivery' })
+    expect(storeFee('epromo', 10, null, 'offline')).toEqual({ fee: 0, mode: 'store' })
   })
 })
 

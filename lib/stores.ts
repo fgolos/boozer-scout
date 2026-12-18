@@ -217,11 +217,43 @@ export const STORES: Record<string, StoreInfo> = {
       source: 'https://winemaker.lt/mokejimai-ir-pristatymas/',
     },
   },
-  // Not scraped directly — its own Cloudflare rule returns 403 (same pattern as Bottlery), and prices are
-  // only visible to logged-in accounts anyway. Pricelio covers it, but only for non-alcoholic items (soda,
-  // tonic water); confirmed it never returns alcohol for this chain (checked 25 common spirit brands).
-  // So in practice this store is NOT a usable alcohol/liquor source today — only occasionally for mixers.
-  // Revisit later if a login-based scrape or a different data source becomes worthwhile.
+  vynoteka: {
+    id: 'vynoteka',
+    name: 'Vynoteka',
+    homepage: 'https://vynoteka.lt/eshop',
+    channels: ['online', 'offline'],
+    shipping: {
+      deliveryFee: 2.99,
+      freeOver: 50,
+      minOrder: 15,
+      pickup: {
+        fee: 0,
+        minOrder: 5,
+        locations: [
+          { city: 'Vilnius' },
+          { city: 'Kaunas' },
+          { city: 'Klaipėda' },
+          { city: 'Šiauliai' },
+          { city: 'Panevėžys' },
+          { city: 'Alytus' },
+          { city: 'Marijampolė' },
+          { city: 'Druskininkai' },
+          { city: 'Trakai' },
+          { city: 'Elektrėnai' },
+          { city: 'Molėtai' },
+          { city: 'Palanga' },
+          { city: 'Šilutė' },
+          { city: 'Mažeikiai' },
+          { city: 'Jonava' },
+          { city: 'Utena' },
+        ],
+        listUrl: 'https://vynoteka.lt/eshop',
+      },
+      notes:
+        'Free store pickup from €5; delivery €2.99 from €15 and free above €50. Vynoteka states that e-shop prices may differ from store prices and online products may not be available in every branch; web prices are shelf-price estimates only.',
+      source: 'https://vynoteka.lt/eshop',
+    },
+  },
   epromo: {
     id: 'epromo',
     name: 'Promo Cash&Carry',
@@ -237,10 +269,8 @@ export const STORES: Record<string, StoreInfo> = {
         locations: [{ city: 'Vilnius' }, { city: 'Kaunas' }, { city: 'Klaipėda' }, { city: 'Panevėžys' }, { city: 'Alytus' }],
       },
       notes:
-        'Wholesale cash & carry chain (Sanitex); assuming the user’s free client card, in-store customer prices are accessible. ' +
-        'Prices are only visible when logged in. Pricelio covers only non-alcoholic items (soda, tonic) for this chain, as ' +
-        'occasional flyer promos — not a live feed, and never alcohol.',
-      source: 'https://play.google.com/store/apps/details?id=com.mobile.sanitex.promocashcarry',
+        'PROMO is modelled as a walk-in retailer. SmartAkcija ePROMO online prices are treated as shelf-price estimates; ePROMO terms state online and store prices may differ.',
+      source: 'https://epromo.lt/en/e-promo-terms-and-conditions',
     },
   },
 }

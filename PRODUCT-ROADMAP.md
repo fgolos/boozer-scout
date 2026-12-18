@@ -314,13 +314,15 @@ keep/change/remove decision; do not remove bars merely on aesthetic preference.
 
 ### PD-25 - Source expansion feasibility
 
-**Legacy ideas:** Vynoteka, Barbora direct, Vyno klubas, and the README's source-specific
+**Legacy ideas:** Barbora direct, Vyno klubas, and the README's source-specific
 revisit notes.
 
+**Current integration:** [#10 - Integrate SmartAkcija as a supplemental price source](https://github.com/fgolos/boozer-scout/issues/10).
+
 **Done when:** Record feasibility, lawful/public access constraints, incremental coverage,
-maintenance cost, and a proceed/defer/reject decision for each candidate. Research completion
-does not imply an adapter was shipped; create separate scoped items for approved integrations.
-Keep current source limitations documented in the README.
+maintenance cost, and a proceed/defer/reject decision for each candidate. Research alone does
+not imply an adapter ships; approved implementation is tracked in the linked issue. Keep current
+source limitations documented in the README.
 
 ### PD-26 - Shared production cache
 

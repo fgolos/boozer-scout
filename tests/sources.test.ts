@@ -7,6 +7,13 @@ import { parseGerimas } from '@/lib/sources/gerimas'
 import { parsePricelio } from '@/lib/sources/pricelio'
 import { parsePrike } from '@/lib/sources/prike'
 import { parseRimi } from '@/lib/sources/rimi'
+import {
+  isSameSmartAkcijaOffer,
+  mapSmartAkcijaOffer,
+  matchesSmartAkcijaProduct,
+  parseSmartAkcijaProduct,
+  parseSmartAkcijaSearchResults,
+} from '@/lib/sources/smartakcija'
 import { absoluteUrl } from '@/lib/sources/http'
 import { parseWoo } from '@/lib/sources/woocommerce'
 
@@ -171,6 +178,106 @@ describe('source parsers (saved fixtures)', () => {
       'corona',
     )
     expect(offers[0]).toMatchObject({ storeId: 'epromo', storeName: 'Promo Cash&Carry', channel: 'offline', volumeL: 0.33 })
+  })
+
+  it('SmartAkcija search validates query names and requested bottle volume', () => {
+    const results = parseSmartAkcijaSearchResults(fixture('smartakcija-search.html'), 'Aperol 700 ml')
+    expect(results.map((result) => result.url)).toEqual(['https://smartakcija.lt/product/aperol-700'])
+    expect(parseSmartAkcijaSearchResults(fixture('smartakcija-search.html'), 'Coca-Cola 2 l')).toEqual([])
+    expect(matchesSmartAkcijaProduct('Coca-Cola Zero 2 l', 'Gazuotas gėrimas COCA-COLA ZERO, 2 l')).toBe(true)
+    expect(matchesSmartAkcijaProduct('Coca-Cola 2 l', 'Gazuotas gėrimas COCA-COLA ZERO, 2 l')).toBe(false)
+    expect(matchesSmartAkcijaProduct('Hendrick’s Gin 700 ml', 'Hendrick’s Gin Neptunia 700 ml')).toBe(false)
+  })
+
+  it('SmartAkcija product parser retains provenance and retailer offers but trusts only fresh, valid observations', () => {
+    const now = new Date('2026-12-18T12:00:00.000Z')
+    const offers = parseSmartAkcijaProduct(
+      fixture('smartakcija-product.html'),
+      'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      now,
+    )
+    const vynoteka = offers.find((offer) => offer.storeId === 'vynoteka')
+    const promo = offers.find((offer) => offer.storeId === 'epromo')
+    const gruste = offers.find((offer) => offer.storeId === 'gruste')
+    const wolt = offers.find((offer) => offer.storeId === 'wolt')
+    const rimi = offers.find((offer) => offer.storeId === 'rimi')
+
+    expect(vynoteka).toMatchObject({
+      title: 'Aperityvas APEROL, 11%, 0,7 l',
+      price: 15.99,
+      volumeL: 0.7,
+      ean: '8002230000302',
+      channel: 'online',
+      observedAt: '2026-12-18T03:00:00.000Z',
+      provenanceUrl: 'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      trusted: true,
+    })
+    expect(promo).toMatchObject({ promotional: true, validUntil: '2026-12-20T23:59:59.999Z', trusted: true })
+    expect(gruste).toMatchObject({ channel: 'unknown', trusted: false })
+    expect(gruste?.rejectionReasons).toEqual(expect.arrayContaining(['undated', 'promotion-validity-unknown']))
+    expect(wolt?.rejectionReasons).toContain('excluded-retailer')
+    expect(rimi?.rejectionReasons).toContain('stale')
+  })
+
+  it('SmartAkcija deduplication keeps distinct variants, sizes and channels separate', () => {
+    const vynoteka = parseSmartAkcijaProduct(
+      fixture('smartakcija-product.html'),
+      'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      new Date('2026-12-18T12:00:00.000Z'),
+    ).find((offer) => offer.storeId === 'vynoteka')!
+    const existing = {
+      storeId: 'vynoteka',
+      storeName: 'Vynoteka',
+      sourceId: 'another-source',
+      title: vynoteka.title,
+      url: 'https://vynoteka.lt/aperol',
+      urlKind: 'product' as const,
+      imageUrl: null,
+      price: 15.99,
+      regularPrice: null,
+      volumeL: 0.7,
+      packCount: 1,
+      abv: 11,
+      inStock: true,
+      channel: 'online' as const,
+      updatedAt: null,
+    }
+
+    expect(isSameSmartAkcijaOffer(vynoteka, existing)).toBe(true)
+    expect(isSameSmartAkcijaOffer({ ...vynoteka, title: 'APEROL SPRITZ 9%, 0,7 l' }, existing)).toBe(false)
+    expect(isSameSmartAkcijaOffer({ ...vynoteka, channel: 'unknown' }, existing)).toBe(false)
+    expect(isSameSmartAkcijaOffer({ ...vynoteka, volumeL: 1 }, existing)).toBe(false)
+  })
+
+  it('maps trusted SmartAkcija offers to Vynoteka and in-store Promo while preserving source details', () => {
+    const offers = parseSmartAkcijaProduct(
+      fixture('smartakcija-product.html'),
+      'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      new Date('2026-12-18T12:00:00.000Z'),
+    )
+    const vynoteka = mapSmartAkcijaOffer(offers.find((offer) => offer.storeId === 'vynoteka')!)!
+    const promo = mapSmartAkcijaOffer(offers.find((offer) => offer.storeId === 'epromo')!)!
+    const gruste = offers.find((offer) => offer.storeId === 'gruste')!
+
+    expect(vynoteka).toMatchObject({
+      sourceId: 'smartakcija',
+      storeId: 'vynoteka',
+      channel: 'online',
+      price: 15.99,
+      ean: '8002230000302',
+      updatedAt: '2026-12-18T03:00:00.000Z',
+      provenanceUrl: 'https://smartakcija.lt/product/aperityvas-aperol-11-0-7-l',
+      url: expect.stringContaining('vynoteka.lt'),
+    })
+    expect(promo).toMatchObject({
+      storeId: 'epromo',
+      channel: 'offline',
+      originalChannel: 'online',
+      shelfPriceEstimate: true,
+      promotional: true,
+      validUntil: '2026-12-20T23:59:59.999Z',
+    })
+    expect(mapSmartAkcijaOffer(gruste)).toBeNull()
   })
 })
 

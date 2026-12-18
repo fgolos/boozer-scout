@@ -41,7 +41,7 @@ function stream(offers: Offer[], sources: SourceState[] = []) {
     query: search.query,
     sources,
     offers: offers.map((offer) =>
-      offer.shelfPriceEstimateEligible === undefined
+      offer.shelfPriceEstimateEligible === undefined && offer.sourceId !== 'smartakcija'
         ? { ...offer, shelfPriceEstimateEligible: false }
         : offer,
     ),
@@ -72,6 +72,40 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Adding search results to the basket', () => {
+  it('labels PROMO shelf-price estimates and retains SmartAkcija provenance', () => {
+    const observedAt = '2026-12-18T03:00:00.000Z'
+    stream([
+      {
+        ...bottle,
+        storeId: 'vynoteka',
+        storeName: 'Vynoteka',
+        sourceId: 'smartakcija',
+        url: 'https://vynoteka.lt/aperol',
+        channel: 'online',
+        updatedAt: observedAt,
+        provenanceUrl: 'https://smartakcija.lt/product/aperol-700',
+      },
+      {
+        ...bottle,
+        storeId: 'epromo',
+        storeName: 'Promo Cash&Carry',
+        sourceId: 'smartakcija',
+        channel: 'offline',
+        originalChannel: 'online',
+        shelfPriceEstimate: true,
+        updatedAt: observedAt,
+        provenanceUrl: 'https://smartakcija.lt/product/aperol-700',
+      },
+    ])
+    renderSearch()
+
+    expect(screen.getAllByText('shelf-price estimate')).toHaveLength(2)
+    const provenanceLinks = screen.getAllByRole('link', { name: 'SmartAkcija observation' })
+    expect(provenanceLinks).toHaveLength(3)
+    expect(provenanceLinks[0].getAttribute('href')).toBe('https://smartakcija.lt/product/aperol-700')
+    expect(screen.getAllByText(/observed/)).toHaveLength(3)
+  })
+
   it('labels catalogue prices used as shelf-price estimates', () => {
     stream([{
       ...bottle,

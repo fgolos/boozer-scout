@@ -313,6 +313,14 @@ describe('rankOffers', () => {
     expect(result.exact.map((o) => o.title)).toEqual([sauvignon.title, pinotGris.title])
   })
 
+  it('keeps different EANs for otherwise identical listings but dedupes when one source omits EAN', () => {
+    const smartAkcija = offer({ title: 'Campari Bitter 1L', price: 20, ean: '8000040000802' })
+    const anotherSku = { ...smartAkcija, sourceId: 'other', ean: '8000040000803' }
+    const noEan = { ...smartAkcija, sourceId: 'pricelio', ean: undefined }
+    expect(rankOffers([smartAkcija, anotherSku], q, DEFAULT_RANK_OPTIONS).exact).toHaveLength(2)
+    expect(rankOffers([smartAkcija, noEan], q, DEFAULT_RANK_OPTIONS).exact).toHaveLength(1)
+  })
+
   it('preserves single bottles and multipacks as distinct products', () => {
     const first = offer({ title: 'Campari Bitter 1L', packCount: 1 })
     const second = { ...first, sourceId: 'other', packCount: 6 }

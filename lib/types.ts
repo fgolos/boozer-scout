@@ -18,6 +18,9 @@ export type Offer = {
   updatedAt: string | null
   originalChannel?: Channel
   shelfPriceEstimate?: boolean
+  provenanceUrl?: string
+  validUntil?: string | null
+  promotional?: boolean
   shelfPriceEstimateEligible?: boolean
   ean?: string | null
 }

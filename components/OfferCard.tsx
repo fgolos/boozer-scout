@@ -94,6 +94,7 @@ export function FulfilmentBadges({ offer: o, includeShipping = false }: { offer:
       <Badge tone={o.fulfilment === 'pickup' ? 'green' : 'gray'}>
         {fulfilmentIcon(o.fulfilment)} {shippingLabel(o, includeShipping)}
       </Badge>
+      {o.shelfPriceEstimate && <Badge tone="amber">shelf-price estimate</Badge>}
       {o.fulfilment === 'pickup' && o.deliveryCost > 0 && (
         <Badge>or 🚚 +{formatEur(o.deliveryCost)} delivery</Badge>
       )}

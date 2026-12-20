@@ -319,7 +319,7 @@ revisit notes.
 
 **Current integration:** [#10 - Integrate SmartAkcija as a supplemental price source](https://github.com/fgolos/boozer-scout/issues/10).
 
-**Production status (2026-12-18):** Direct SmartAkcija requests from Vercel returned HTTP 403. The owner explicitly confirmed that Boozer Scout may route SmartAkcija requests through the existing NordVPN SOCKS5 proxy. An uncached local `/api/search?q=Aperol` using that proxy returned four fresh offers for Vynoteka and ePROMO with provenance in 13.6 seconds. A follow-up change to use the proxy and allow a 20-second source timeout is prepared locally but is not deployed; repeat the production smoke test before treating SmartAkcija as operational. No independent legal review is claimed.
+**Production status (2026-12-18):** Direct SmartAkcija requests from Vercel initially returned HTTP 403. The owner explicitly authorized proxy-routed requests through the existing NordVPN SOCKS5 path; PR #14 uses that path and a 20-second source timeout. The final production deployment returned four fresh Aperol offers across Vynoteka and ePROMO with provenance and retailer URLs, and Search/Basket displayed the corresponding offers as intended. Basket regression tests verify Vynoteka pickup/delivery rules; live Basket selected shelf estimates, so that online route was not separately displayed. No independent legal review is claimed; no outage injection was performed.
 
 **Done when:** Record feasibility, lawful/public access constraints, incremental coverage,
 maintenance cost, and a proceed/defer/reject decision for each candidate. Research alone does

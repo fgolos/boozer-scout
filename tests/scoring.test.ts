@@ -53,8 +53,8 @@ describe('rankOffers', () => {
 
   it('ranks by shelf price per litre by default (delivery excluded)', () => {
     const r = rankOffers(offers, q, DEFAULT_RANK_OPTIONS)
-    expect(r.exact.map((o) => o.storeId)).toEqual(['maxima', 'drinkas', 'gerimas', 'anereta', 'rimi'])
-    expect(r.bestValue?.storeId).toBe('maxima')
+    expect(r.exact.map((o) => o.storeId)).toEqual(['rimi', 'drinkas', 'gerimas', 'maxima', 'anereta'])
+    expect(r.bestValue?.storeId).toBe('drinkas')
     expect(r.lowestTotal?.storeId).toBe('maxima')
     expect(r.sizes).toEqual([0.7, 1])
   })
@@ -86,11 +86,11 @@ describe('rankOffers', () => {
   })
   it('can rank by effective price per litre including shipping', () => {
     const r = rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, includeShipping: true })
-    expect(r.exact.map((o) => o.storeId)).toEqual(['maxima', 'drinkas', 'gerimas', 'anereta', 'rimi'])
+    expect(r.exact.map((o) => o.storeId)).toEqual(['rimi', 'maxima', 'drinkas', 'gerimas', 'anereta'])
     expect(r.bestValue?.storeId).toBe('maxima')
   })
 
-  it('keeps online alternatives visible but ranks in-store prices first', () => {
+  it('sorts across channels by the selected price, keeping actual shelf and online offers', () => {
     const result = rankOffers(
       [
         offer({ storeId: 'iki', channel: 'online', price: 10 }),
@@ -99,10 +99,21 @@ describe('rankOffers', () => {
       q,
       DEFAULT_RANK_OPTIONS,
     )
-    expect(result.exact.map((o) => o.channel)).toEqual(['offline', 'online'])
+    expect(result.exact.map((o) => o.channel)).toEqual(['online', 'offline'])
     expect(result.exact).toHaveLength(2)
-    expect(result.bestValue?.channel).toBe('offline')
-    expect(result.lowestTotal?.channel).toBe('offline')
+    expect(result.bestValue?.channel).toBe('online')
+    expect(result.lowestTotal?.channel).toBe('online')
+  })
+
+  it('sorts by bottle price and includes delivery when requested', () => {
+    const mixed = [
+      offer({ storeId: 'gerimas', price: 10, volumeL: 0.7 }),
+      offer({ storeId: 'iki', channel: 'offline', price: 12, volumeL: 1 }),
+    ]
+    expect(rankOffers(mixed, q, { ...DEFAULT_RANK_OPTIONS, sort: 'total' }).exact.map((o) => o.storeId))
+      .toEqual(['gerimas', 'iki'])
+    expect(rankOffers(mixed, q, { ...DEFAULT_RANK_OPTIONS, sort: 'total', includeShipping: true, city: null }).exact.map((o) => o.storeId))
+      .toEqual(['iki', 'gerimas'])
   })
 
   it('adds a shelf estimate for a known physical retailer when no matching shelf observation exists', () => {
@@ -127,8 +138,8 @@ describe('rankOffers', () => {
       DEFAULT_RANK_OPTIONS,
     )
     expect(actualShelf.exact.map((o) => [o.channel, o.price, o.shelfPriceEstimate])).toEqual([
-      ['offline', 21, undefined],
       ['online', 20, undefined],
+      ['offline', 21, undefined],
     ])
 
     const unavailableShelf = rankOffers(
@@ -161,10 +172,10 @@ describe('rankOffers', () => {
   it('filters by one or more sizes at once', () => {
     expect(rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, sizeFilter: [0.7] }).exact.map((o) => o.storeId)).toEqual(['maxima'])
     expect(rankOffers(offers, q, { ...DEFAULT_RANK_OPTIONS, sizeFilter: [0.7, 1] }).exact.map((o) => o.storeId)).toEqual([
-      'maxima',
+      'rimi',
       'drinkas',
       'gerimas',
-      'rimi',
+      'maxima',
     ])
   })
 

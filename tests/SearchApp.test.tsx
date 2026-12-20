@@ -101,9 +101,84 @@ describe('Adding search results to the basket', () => {
 
     expect(screen.getAllByText('shelf-price estimate')).toHaveLength(2)
     const provenanceLinks = screen.getAllByRole('link', { name: 'SmartAkcija observation' })
-    expect(provenanceLinks).toHaveLength(3)
+    expect(provenanceLinks).toHaveLength(2)
     expect(provenanceLinks[0].getAttribute('href')).toBe('https://smartakcija.lt/product/aperol-700')
-    expect(screen.getAllByText(/observed/)).toHaveLength(3)
+    expect(screen.getAllByText(/observed/)).toHaveLength(2)
+  })
+
+  it.each([
+    ['vynoteka', 'Vynoteka', 'smartakcija'],
+    ['rimi', 'Rimi', 'rimi'],
+    ['balticxl', 'Baltic XL', 'balticxl'],
+  ])('combines a %s catalogue offer and its shelf estimate into one card', (storeId, storeName, sourceId) => {
+    stream([{ ...bottle, storeId, storeName, sourceId, shelfPriceEstimateEligible: true }])
+    renderSearch()
+
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+    const card = screen.getByRole('article')
+    expect(within(card).getByText('shelf-price estimate')).toBeTruthy()
+    expect(within(card).getByText(/in store/)).toBeTruthy()
+    expect(within(card).getAllByText(/pickup|delivery/).length).toBeGreaterThan(0)
+    expect(screen.getByText('1 offers')).toBeTruthy()
+  })
+
+  it('retains distinct shelf and online prices as separate cards', () => {
+    stream([
+      { ...bottle, storeId: 'rimi', storeName: 'Rimi', sourceId: 'rimi', shelfPriceEstimateEligible: true },
+      { ...bottle, storeId: 'rimi', storeName: 'Rimi', sourceId: 'pricelio', channel: 'offline', price: 18 },
+    ])
+    renderSearch()
+
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(screen.queryByText('shelf-price estimate')).toBeNull()
+  })
+
+  it('combines equally priced shelf and online observations from different sources without losing their links', () => {
+    stream([
+      { ...bottle, storeId: 'rimi', storeName: 'Rimi', sourceId: 'rimi', url: 'https://rimi.lt/product', shelfPriceEstimateEligible: true },
+      { ...bottle, storeId: 'rimi', storeName: 'Rimi', sourceId: 'pricelio', channel: 'offline', url: 'https://pricelio.app/product' },
+    ])
+    renderSearch()
+
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+    const card = screen.getByRole('article')
+    expect(within(card).getByText(/in store/)).toBeTruthy()
+    expect(within(card).getAllByText(/pickup|delivery/).length).toBeGreaterThan(0)
+    expect(within(card).getByRole('link', { name: 'Online offer' }).getAttribute('href')).toBe('https://rimi.lt/product')
+    expect(within(card).getByText(/in-store source: pricelio · online source: rimi/)).toBeTruthy()
+    expect(screen.queryByText('shelf-price estimate')).toBeNull()
+  })
+
+  it('does not combine different products with the same retailer and price', () => {
+    stream([
+      { ...bottle, storeId: 'rimi', sourceId: 'rimi', title: 'Campari Orange 1L', shelfPriceEstimateEligible: true },
+      { ...bottle, storeId: 'rimi', sourceId: 'pricelio', title: 'Campari Lemon 1L', channel: 'offline' },
+    ])
+    renderSearch()
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(screen.getByText('shelf-price estimate')).toBeTruthy()
+  })
+
+  it('does not combine equal-price listings with different known EANs', () => {
+    stream([
+      { ...bottle, storeId: 'rimi', sourceId: 'rimi', ean: '111', shelfPriceEstimateEligible: true },
+      { ...bottle, storeId: 'rimi', sourceId: 'pricelio', ean: '222', channel: 'offline' },
+    ])
+    renderSearch()
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(screen.getByText('shelf-price estimate')).toBeTruthy()
+  })
+
+  it('orders all displayed channels by price per litre', () => {
+    stream([
+      { ...bottle, storeId: 'vynoteka', storeName: 'Vynoteka', sourceId: 'smartakcija', price: 21.99 },
+      { ...bottle, storeId: 'epromo', storeName: 'Promo Cash&Carry', sourceId: 'smartakcija', channel: 'offline', volumeL: 0.7, price: 20.99 },
+    ])
+    renderSearch()
+    const cards = screen.getAllByRole('article')
+    expect(cards).toHaveLength(2)
+    expect(within(cards[0]).getByText('Vynoteka')).toBeTruthy()
+    expect(within(cards[1]).getByText('Promo Cash&Carry')).toBeTruthy()
   })
 
   it('labels catalogue prices used as shelf-price estimates', () => {
@@ -354,6 +429,23 @@ describe('Product identity', () => {
 })
 
 describe('Hidden results', () => {
+  it('hides and undoes both titles of a combined offer', async () => {
+    stream([
+      { ...bottle, storeId: 'rimi', storeName: 'Rimi', sourceId: 'rimi', title: 'Campari Online 1L', ean: '123', shelfPriceEstimateEligible: true },
+      { ...bottle, storeId: 'rimi', storeName: 'Rimi', sourceId: 'pricelio', title: 'Campari Shelf 1L', ean: '123', channel: 'offline' },
+    ])
+    renderSearch()
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide this result' }))
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem(DISMISSED_KEY)!)).toHaveLength(2)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+    expect(JSON.parse(window.localStorage.getItem(DISMISSED_KEY)!)).toEqual([])
+  })
+
   it('previews the actual hide count with normalized substring matching and updates after hiding', async () => {
     stream([
       { ...bottle, title: 'Campari Rosé', price: 20 },

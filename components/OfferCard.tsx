@@ -5,6 +5,7 @@ import type { PickupLocation } from '@/lib/types'
 
 type Props = {
   offer: RankedOffer
+  onlineOption?: RankedOffer
   rank?: number
   options: RankOptions
   range: { min: number; max: number } | null
@@ -110,6 +111,7 @@ export function FulfilmentBadges({ offer: o, includeShipping = false }: { offer:
 
 export default function OfferCard({
   offer: o,
+  onlineOption,
   rank,
   options,
   range,
@@ -212,6 +214,19 @@ export default function OfferCard({
             {observedAt && ` · observed ${observedAt}`}
           </p>
         )}
+        {onlineOption && (onlineOption.sourceId !== o.sourceId || onlineOption.url !== o.url || onlineOption.provenanceUrl !== o.provenanceUrl || onlineOption.updatedAt !== o.updatedAt) && (
+          <p className="mt-0.5 text-[11px] text-gray-500">
+            Online option{onlineOption.sourceId !== o.sourceId && ` · in-store source: ${o.sourceId} · online source: ${onlineOption.sourceId}`}
+            {onlineOption.url && onlineOption.url !== o.url && (
+              <> · <a href={onlineOption.url} target="_blank" rel="noopener noreferrer" className="text-indigo-500 hover:underline">Online offer</a></>
+            )}
+            {onlineOption.provenanceUrl && onlineOption.provenanceUrl !== o.provenanceUrl && (
+              <> · <a href={onlineOption.provenanceUrl} target="_blank" rel="noopener noreferrer" className="text-indigo-500 hover:underline">Online observation</a></>
+            )}
+            {onlineOption.updatedAt && onlineOption.updatedAt !== o.updatedAt && Number.isFinite(Date.parse(onlineOption.updatedAt)) &&
+              ` · observed ${new Date(onlineOption.updatedAt).toLocaleString()}`}
+          </p>
+        )}
 
         {/* Hero row: €/L is the primary number (what you compare bottles by); €/bottle is secondary context. */}
         <div className="mt-1.5 flex items-baseline gap-x-2 gap-y-1 flex-wrap">
@@ -246,11 +261,16 @@ export default function OfferCard({
 
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
           <FulfilmentBadges offer={o} includeShipping={options.includeShipping} />
+          {onlineOption && <FulfilmentBadges offer={onlineOption} />}
           {o.discountPct != null && <Badge tone="red">−{o.discountPct}%</Badge>}
           {o.freeShippingFrom != null && o.shipping > 0 && (
             <Badge tone="amber">free delivery from {formatEur(o.freeShippingFrom)}</Badge>
           )}
           {o.belowMinOrder != null && <Badge tone="amber">min. order {formatEur(o.belowMinOrder)}</Badge>}
+          {onlineOption?.freeShippingFrom != null && onlineOption.shipping > 0 && (
+            <Badge tone="amber">online free delivery from {formatEur(onlineOption.freeShippingFrom)}</Badge>
+          )}
+          {onlineOption?.belowMinOrder != null && <Badge tone="amber">online min. order {formatEur(onlineOption.belowMinOrder)}</Badge>}
         </div>
       </div>
     </article>

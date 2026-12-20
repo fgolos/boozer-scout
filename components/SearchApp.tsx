@@ -17,7 +17,7 @@ import { parseQuery } from '@/lib/match'
 import { basketSizeConstraints, basketVolumes, setBasketItem, type BasketItemConstraints } from '@/lib/basketList'
 import { formatVolume } from '@/lib/normalize'
 import { normalizeText } from '@/lib/normalize'
-import { DEFAULT_RANK_OPTIONS, rankOffers, type RankOptions } from '@/lib/scoring'
+import { combinePurchaseOptionCards, DEFAULT_RANK_OPTIONS, rankOffers, type RankOptions } from '@/lib/scoring'
 import { useDismissed } from '@/lib/useDismissed'
 import { useHiddenKeywords } from '@/lib/useHiddenKeywords'
 import { useHistory } from '@/lib/useHistory'
@@ -51,7 +51,7 @@ export default function SearchApp() {
   const state = useSearchStream(query, nonce)
   const [dismissed, updateDismissed] = useDismissed()
   const [keywords, updateKeywords] = useHiddenKeywords()
-  const [undo, setUndo] = useState<{ kind: 'item' | 'keyword'; id: string; label: string } | null>(null)
+  const [undo, setUndo] = useState<{ kind: 'item' | 'keyword'; id: string; label: string; itemIds?: string[] } | null>(null)
   // Per-search store filter: sources switched off in the status bar. Resets on every new query.
   const [disabledSources, setDisabledSources] = useState<ReadonlySet<string>>(new Set())
   const [filterQuery, setFilterQuery] = useState(query)
@@ -84,8 +84,11 @@ export default function SearchApp() {
   )
   const matchedCounts = useMemo(() => {
     const counts = new Map<string, number>()
-    for (const offer of rankOffers(matchableOffers, parseQuery(query || ' '), options).exact) {
+    for (const { offer, onlineOption } of combinePurchaseOptionCards(rankOffers(matchableOffers, parseQuery(query || ' '), options).exact)) {
       counts.set(offer.sourceId, (counts.get(offer.sourceId) ?? 0) + 1)
+      if (onlineOption && onlineOption.sourceId !== offer.sourceId) {
+        counts.set(onlineOption.sourceId, (counts.get(onlineOption.sourceId) ?? 0) + 1)
+      }
     }
     return counts
   }, [matchableOffers, query, options])
@@ -105,10 +108,11 @@ export default function SearchApp() {
     () => rankOffers(visibleOffers, parseQuery(query || ' '), options),
     [visibleOffers, query, options],
   )
+  const cards = useMemo(() => combinePurchaseOptionCards(ranked.exact), [ranked.exact])
 
   const getHideWordCount = (word: string) => {
     const rule = hideKeyword([], query, word)
-    return ranked.exact.filter((offer) => matchesHiddenKeyword(rule, query, offer.title)).length
+    return cards.filter(({ offer }) => matchesHiddenKeyword(rule, query, offer.title)).length
   }
 
   const sortedKeywords = useMemo(() => {
@@ -119,7 +123,7 @@ export default function SearchApp() {
       options,
     )
     const counts = new Map(keywordsHere.map((k) => [k.id, 0]))
-    for (const offer of candidates.exact) {
+    for (const { offer } of combinePurchaseOptionCards(candidates.exact)) {
       for (const keyword of keywordsHere) {
         if (matchesHiddenKeyword([keyword], query, offer.title)) {
           counts.set(keyword.id, (counts.get(keyword.id) ?? 0) + 1)
@@ -131,10 +135,17 @@ export default function SearchApp() {
       .sort((a, b) => Number(a.count === 0) - Number(b.count === 0))
   }, [activeOffers, dismissedIds, query, options, keywordsHere])
 
-  const handleDismiss = (o: { storeId: string; storeName: string; title: string }) => {
-    updateDismissed((list) => dismiss(list, query, o.storeId, o.storeName, o.title))
+  const handleDismiss = (
+    o: { storeId: string; storeName: string; title: string },
+    onlineOption?: { storeId: string; storeName: string; title: string },
+  ) => {
+    const offers = onlineOption ? [o, onlineOption] : [o]
+    updateDismissed((list) =>
+      offers.reduce((entries, offer) => dismiss(entries, query, offer.storeId, offer.storeName, offer.title), list),
+    )
     const id = dismissedId(query, o.storeId, o.title)
-    setUndo({ kind: 'item', id, label: `“${o.title}” from ${o.storeName}` })
+    const itemIds = [...new Set(offers.map((offer) => dismissedId(query, offer.storeId, offer.title)))]
+    setUndo({ kind: 'item', id, itemIds, label: `“${o.title}” from ${o.storeName}` })
     window.setTimeout(() => setUndo((cur) => (cur?.id === id ? null : cur)), 5000)
   }
 
@@ -202,7 +213,7 @@ export default function SearchApp() {
 
   const perLOf = (o: (typeof ranked.exact)[number]) => (options.includeShipping ? o.effectivePerL : o.shelfPerL)
   const barMax = Math.max(0, ...ranked.exact.map((o) => perLOf(o) ?? 0)) || null
-  const visible = showAll ? ranked.exact : ranked.exact.slice(0, PAGE)
+  const visible = showAll ? cards : cards.slice(0, PAGE)
   const oldest = state.sources.reduce<string | null>(
     (acc, s) => (s.cached && s.fetchedAt && (!acc || s.fetchedAt < acc) ? s.fetchedAt : acc),
     null,
@@ -248,33 +259,34 @@ export default function SearchApp() {
               <section className="space-y-2">
                 <ResultsToolbar
                   query={query}
-                  count={ranked.exact.length}
+                  count={cards.length}
                   sizes={ranked.sizes}
                   options={options}
                   onChange={setOptions}
                   onAddToBasket={() => handleAddToBasket()}
                 />
-                {visible.map((o, i) => (
+                {visible.map(({ offer: o, onlineOption }, i) => (
                   <OfferCard
                     key={o.key}
                     offer={o}
+                    onlineOption={onlineOption}
                     rank={i + 1}
                     options={options}
                     range={ranked.perLRange}
                     barMax={barMax}
-                    onDismiss={handleDismiss}
+                    onDismiss={(offer) => handleDismiss(offer, onlineOption)}
                     onHideWord={handleHideWord}
                     getHideWordCount={getHideWordCount}
                     onAddToBasket={(offer) => handleAddToBasket(offer)}
                   />
                 ))}
-                {!showAll && ranked.exact.length > PAGE && (
+                {!showAll && cards.length > PAGE && (
                   <button
                     type="button"
                     onClick={() => setShowAll(true)}
                     className="w-full text-center text-sm text-indigo-600 hover:underline"
                   >
-                    Show all {ranked.exact.length}
+                    Show all {cards.length}
                   </button>
                 )}
               </section>
@@ -368,7 +380,7 @@ export default function SearchApp() {
             <button
               type="button"
               onClick={() => {
-                if (undo.kind === 'item') updateDismissed((list) => restore(list, undo.id))
+                if (undo.kind === 'item') updateDismissed((list) => (undo.itemIds ?? [undo.id]).reduce(restore, list))
                 else updateKeywords((list) => unhideKeyword(list, undo.id))
                 setUndo(null)
               }}

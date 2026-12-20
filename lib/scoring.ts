@@ -128,14 +128,51 @@ export function sortValue(o: RankedOffer, opts: RankOptions): number | null {
 }
 
 export function compareOffers(a: RankedOffer, b: RankedOffer, opts: RankOptions): number {
-  if (a.inStock !== b.inStock) return a.inStock ? -1 : 1
-  if (a.channel !== b.channel) return a.channel === 'offline' ? -1 : 1
   const va = sortValue(a, opts)
   const vb = sortValue(b, opts)
-  if (va == null && vb == null) return a.price - b.price
-  if (va == null) return 1
-  if (vb == null) return -1
-  return va - vb
+  if (va == null && vb == null) {
+    const priceDifference = a.price - b.price
+    if (priceDifference !== 0) return priceDifference
+  } else {
+    if (va == null) return 1
+    if (vb == null) return -1
+    const difference = va - vb
+    if (difference !== 0) return difference
+  }
+  if (a.inStock !== b.inStock) return a.inStock ? -1 : 1
+  if (a.channel !== b.channel) return a.channel === 'offline' ? -1 : 1
+  return 0
+}
+
+export function combinePurchaseOptionCards(offers: RankedOffer[]): { offer: RankedOffer; onlineOption?: RankedOffer }[] {
+  const consumed = new Set<RankedOffer>()
+  const cards: { offer: RankedOffer; onlineOption?: RankedOffer }[] = []
+  for (const offer of offers) {
+    if (consumed.has(offer)) continue
+    const shelf = offer.channel === 'offline'
+      ? offer
+      : offers.find((other) =>
+        !consumed.has(other) && other.channel === 'offline' && samePricedListing(other, offer),
+      )
+    const online = offer.channel === 'online'
+      ? offer
+      : offers.find((other) => !consumed.has(other) && other.channel === 'online' && samePricedListing(offer, other))
+    if (shelf && online && samePricedListing(shelf, online)) {
+      consumed.add(shelf)
+      consumed.add(online)
+      cards.push({ offer: shelf, onlineOption: online })
+    } else {
+      consumed.add(offer)
+      cards.push({ offer })
+    }
+  }
+  return cards
+}
+
+function samePricedListing(shelf: RankedOffer, online: RankedOffer): boolean {
+  return shelf.channel === 'offline' && online.channel === 'online' &&
+    shelf.price === online.price && shelf.inStock === online.inStock &&
+    sameOfferProduct(shelf, online)
 }
 
 /** Drop offers that are the same product at the same store reported by two sources. */

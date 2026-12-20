@@ -1,7 +1,7 @@
 # 🔎 Boozer Scout
 
 Find the cheapest place in Lithuania to buy a bottle of booze or a mixer — online shops **and** the big
-chains' shelf prices — ranked by **€ per litre**, with in-store prices first and delivery costs available
+chains' shelf prices — ranked by **€ per litre**, with delivery costs available
 as an optional comparison.
 
 Type a product (`Campari`, `Koskenkorva 1L`, `Lillet Blanc`, `Fever-Tree tonic`…) and Boozer Scout asks every
@@ -16,8 +16,8 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
 ## Features
 
 - **One search, many stores** — 11 sources queried in parallel, results stream in live with per-source status.
-- **Fair comparison** — normalises bottle sizes and multipacks, ranks in-store prices first and keeps
-  online alternatives visible; optionally compare €/L or €/bottle with delivery included, and see
+- **Fair comparison** — normalises bottle sizes and multipacks, ranks offers by €/L or €/bottle across
+  purchase channels; optionally include delivery costs, and see
   free-delivery order thresholds (not the amount left to add), minimum orders and small-basket fees.
 - **Best picks** — a "Best value" hero card plus "Cheapest bottle" (full-size) at a glance; €/L heat bars on
   every offer. Cards pair the prominent €/L comparison with a clearly readable bottle or pack price and
@@ -47,9 +47,8 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
   pickup elsewhere is shown ("free pickup only in Kaunas") but not counted. Where there is no pickup point in your
   city, courier delivery costs are used for online offers. Local pickup badges stay concise ("free pickup");
   city, address and pickup-point details are listed on the Stores page.
-- **In-store first** — physical-store prices from grocery chains and other sources rank before delivery listings;
-  online alternatives remain available below them. Rimi's in-store Pricelio prices are included alongside its online
-  listings.
+- **Purchase options** — in-store and online prices remain distinct when they differ; matching products at the same
+  price share a card, including shelf-price estimates. Rimi's in-store Pricelio prices are included alongside its online listings.
 - **Shelf-price estimates** — for retailers with verified physical stores, an online catalogue price is also treated
   as an estimate for walk-in purchases when no matching shelf observation exists. Actual shelf and online offers stay
   separate; explicitly online-only offers are not converted. Prices and branch-level availability may differ.

@@ -15,7 +15,7 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
 
 ## Features
 
-- **One search, many stores** — 11 sources queried in parallel, results stream in live with per-source status.
+- **One search, many stores** — 12 sources queried in parallel, results stream in live with per-source status.
 - **Fair comparison** — normalises bottle sizes and multipacks, ranks offers by €/L or €/bottle across
   purchase channels; optionally include delivery costs, and see
   free-delivery order thresholds (not the amount left to add), minimum orders and small-basket fees.
@@ -43,7 +43,7 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
 - **Pickup aware** — set your city in the shared header's **Settings** menu (default Vilnius, remembered).
   The preference applies to search and basket without a city picker in either page's controls.
   Where a shop has a click & collect point in
-  your city (e.g. IKI, Maxima/Barbora, Baltic XL, Rimi, Bottlery, Amber Drinks) the free pickup is used for ranking;
+  your city (e.g. IKI, Maxima/Barbora, Baltic XL, Rimi, Bottlery, Amber Drinks, Vynomeka) the free pickup is used for ranking;
   pickup elsewhere is shown ("free pickup only in Kaunas") but not counted. Where there is no pickup point in your
   city, courier delivery costs are used for online offers. Local pickup badges stay concise ("free pickup");
   city, address and pickup-point details are listed on the Stores page.
@@ -110,9 +110,18 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
 | [Prike](https://prikeshop.lt) | Prike | WooCommerce Store API |
 | [Wine Maker](https://winemaker.lt) | Wine Maker | WooCommerce Store API |
 | [SmartAkcija](https://smartakcija.lt/stipriojo-alkoholio-kainos) | Vynoteka, Promo Cash&Carry | Server-rendered product pages and structured offers |
+| [Vynomeka](https://www.vynomeka.lt) | Vynomeka (Vyno Meka shops; not Vynoteka) | HTML search page, up to 4 pages |
 
 * whatever chains Pricelio happens to cover for a given product. Its Promo Cash&Carry coverage is limited to
 non-alcoholic items; SmartAkcija adds alcohol offers for Promo and Vynoteka.
+
+**Vynomeka** (checked 2026-12-22) — robots.txt allows `/paieska`; no age gate or bot protection, and direct
+requests work locally and from Vercel. Search returns 32 listings per page, most expensive first (sort and page
+size are session-only), so the adapter reads at most 4 pages (128 listings) and warns when a broad query has more.
+Search lists orderable products only. There is no EAN on listings. Prices use split euro/cent markup
+(`19<sup>95</sup> €`). Courier €4.50, free from €80, no minimum order; free pickup at the Vilnius (2), Kaunas and
+Utena shops. Web prices are also used as shelf-price estimates for walk-in purchases. The site footer prohibits
+copying its content without consent; Scout only reads search results on demand and links back to the retailer.
 
 Delivery fees used for ranking are on the in-app **Stores** page (`lib/stores.ts`, with source links).
 They assume a Vilnius courier delivery; when a store's fee is unknown a typical €4.99 is assumed and
@@ -165,7 +174,7 @@ npm run dev        # http://localhost:3000
 of `npm test`, CI or any schedule, and nothing runs it in the background.
 
 ```bash
-npm run smoke                        # all 11 sources, 33 approved controls
+npm run smoke                        # all 12 sources, 36 approved controls
 npm run smoke -- --source balticxl   # one source; no other source is queried
 SMOKE_QUERY="lillet blanc" npm run smoke [-- --source rimi]   # ad-hoc search instead of the controls
 ```

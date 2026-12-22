@@ -50,6 +50,14 @@ export const SOURCE_PROFILES: Record<string, SourceProfile> = {
       'Identity is the SmartAkcija product page (provenance). Scout serves only trusted Vynoteka/Promo online offers, ' +
       'so a verified product may legitimately contribute no Scout offers; at most 4 product pages are read per query.',
   },
+  vynomeka: {
+    adapterPath: 'lib/sources/vynomeka.ts',
+    identity: 'url',
+    linkKind: 'product',
+    availability: true,
+    limitations:
+      'Search lists orderable products only, most expensive first; at most 4 pages (128 listings) are read per query.',
+  },
 }
 
 /** An offer or parsed listing as seen by the health check. */

@@ -1,22 +1,23 @@
 # Product roadmap and decision dashboard
 
-Product direction, delivery phases, and dependency map for product, usability, and
-related platform improvements. Replaces the former `TODO.md` backlog and the README's
-separate roadmap. GitHub Issues own scope, decisions, acceptance criteria, and execution
-status for migrated items; this document retains the big picture and unpromoted proposals.
+## Current focus · 2026-12-22
+
+Standalone feature development ends with the transition to [Boozer #45](https://github.com/fgolos/boozer/issues/45). Keep Scout usable until the replacement passes acceptance. GitHub issues track execution.
+
+1. **Next — [#19 · Manual source health checks](https://github.com/fgolos/boozer-scout/issues/19).** Establish owner-approved controls and local diagnostics for existing sources. No scheduled checks.
+2. **[#18 · Vynomeka](https://github.com/fgolos/boozer-scout/issues/18).** Resolve feasibility and extend the same checks if feasible. Keep current Search and Basket acceptance through this step.
+3. **[#20 · Retire Basket and prepare search](https://github.com/fgolos/boozer-scout/issues/20).** Remove Basket separately, preserve fulfilment data and verify the search-only baseline.
+4. **[Boozer #45 · Integration](https://github.com/fgolos/boozer/issues/45).** Port the engine, adapters and checks to the existing Boozer project. Compare controls and verify cloud access, DEV and approved Production cutover before retiring Scout.
+
+One engine will serve a minimal direct mobile search page and Boozer MCP. ChatGPT plans purchases on demand using wishlist, history, budget and preferences. Keep store rules, price comparisons and source diagnostics. Drop the saved basket and optimizer. No standalone Scout MCP, scheduled monitoring or alerts.
+
+## Historical backlog
+
+The sequence above supersedes earlier priorities. Basket proposals are retired. Other standalone enhancements, including issues [#1](https://github.com/fgolos/boozer-scout/issues/1), [#2](https://github.com/fgolos/boozer-scout/issues/2), [#4](https://github.com/fgolos/boozer-scout/issues/4) and [#6](https://github.com/fgolos/boozer-scout/issues/6), are deferred for reconsideration in Boozer. Preserve PD identifiers and past decisions for reference.
 
 Baseline: 2026-11-06. Based on an expert review of the implementation and the running
 search and basket at desktop and 390px mobile widths, not a user study. Findings
 are hypotheses to validate; new features below are proposals, not commitments.
-
-## Current focus
-
-- **Global dashboard:** [Boozer Scout - Product dashboard](https://github.com/users/fgolos/projects/1).
-- **Execution status:** Consult the linked GitHub issues; do not duplicate their status here.
-- **Suggested next:** [PD-01 - make product identity readable on mobile](https://github.com/fgolos/boozer-scout/issues/3).
-- **Then:** [PD-02 - decide exact-product versus flexible basket selection](https://github.com/fgolos/boozer-scout/issues/5).
-- **Working approach:** One item per dedicated chat; prefer a small complete improvement
-  over a broad redesign. Reassess priorities after the first five items.
 
 ## How to track work
 
@@ -374,3 +375,4 @@ chats do not depend on conversation history or duplicated status records.
 | 2026-11-06 | Phase 1 migration | Created six linked GitHub issues with acceptance criteria, scope boundaries, starting points, and workflow guidance. GitHub now owns their execution tracking; later items remain proposals here. | No application behavior changed. Suggested next: PD-01 / #3, then the PD-02 / #5 design decision. GitHub Project setup remains a suggested next step. |
 | 2026-11-06 | Dashboard setup | Project #1 configured with seven statuses and all six Phase 1 issues; repository link confirmed by the user. | Project fields and all six New item statuses verified through GitHub CLI. |
 | 2026-11-06 | PD-02 design update | Result-card Add creates a flexible query with the clicked retailer and known size preselected as editable preferences; existing exact selections migrate to those preferences. | User decision and implementation outcome recorded in issue #5. |
+| 2026-12-22 | Transition to Boozer | Owner selected #19 → #18 → #20 → fgolos/boozer#45. | Keep direct search and on-demand MCP access. Retire Basket before migration. |

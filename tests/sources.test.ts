@@ -395,6 +395,30 @@ describe('source failure classification', () => {
     await expect(balticxl.search('aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'http', status: 502 })
   })
 
+  it('uses a neutral user agent for Amber Drinks requests', async () => {
+    const fetchMock = htmlResponse(fixture('amberdrinks.html'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await amberdrinks.search('stoli', AbortSignal.timeout(1_000))
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://www.amberdrinks.lt/catalogsearch/result/?q=stoli',
+      expect.objectContaining({ headers: expect.objectContaining({ 'user-agent': 'price-check/1.0' }) }),
+    )
+  })
+
+  it('keeps the existing user agent for other sources', async () => {
+    const fetchMock = htmlResponse(fixture('balticxl.html'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await balticxl.search('aperol', AbortSignal.timeout(1_000))
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ headers: expect.objectContaining({ 'user-agent': expect.stringContaining('Chrome/130.0') }) }),
+    )
+  })
+
   it('records requests and bodies only inside a request log', async () => {
     vi.stubGlobal('fetch', htmlResponse(fixture('balticxl-empty.html')))
     const records: RequestRecord[] = []

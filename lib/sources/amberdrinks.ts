@@ -64,6 +64,10 @@ export const amberdrinks: SourceAdapter = {
   name: getStore('amberdrinks').name,
   cacheVersion: 2,
   async search(query, signal) {
-    return extractionPayload(extractAmberdrinks(await fetchText(getStore('amberdrinks').searchUrl!(query), signal)))
+    return extractionPayload(
+      extractAmberdrinks(
+        await fetchText(getStore('amberdrinks').searchUrl!(query), signal, undefined, { userAgent: 'price-check/1.0' }),
+      ),
+    )
   },
 }

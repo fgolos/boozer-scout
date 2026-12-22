@@ -74,7 +74,7 @@ describe('approved control catalogue', () => {
   it('covers every registered source with three approved controls', () => {
     const result = validateCatalogue(catalogue, ids)
     expect(result.issues).toEqual([])
-    expect(result.controls).toHaveLength(33)
+    expect(result.controls).toHaveLength(36)
     expect(result.coverage.every((c) => c.approved === 3)).toBe(true)
     expect(new Set(catalogue.controls.map((c) => c.sourceId))).toEqual(new Set(ids))
     expect(Object.keys(SOURCE_PROFILES).sort()).toEqual([...ids].sort())
@@ -84,16 +84,16 @@ describe('approved control catalogue', () => {
     const controls = catalogue.controls.filter((c) => c.id !== '9.3').map((c) => ({ ...c }))
     controls.find((c) => c.id === '9.2')!.approvedBy = 'agent'
     controls.find((c) => c.id === '1.1')!.referenceUrl = 'https://pricelio.app/lt/search?q=aperol'
-    controls.push({ ...controls[0] }, { ...controls[0], id: 'x.1', sourceId: 'vynomeka' })
+    controls.push({ ...controls[0] }, { ...controls[0], id: 'x.1', sourceId: 'unknownshop' })
     const result = validateCatalogue({ ...catalogue, controls }, ids)
     const messages = result.issues.map((i) => i.message).join('\n')
     expect(messages).toContain('Control 9.2 is not owner-approved')
     expect(messages).toContain('Pricelio referenceUrl must contain a product UUID')
     expect(messages).toContain('Duplicate control id 1.1')
-    expect(messages).toContain('unregistered source "vynomeka"')
+    expect(messages).toContain('unregistered source "unknownshop"')
     expect(messages).toContain('balticxl has 1/3 approved controls (incomplete coverage)')
     expect(messages).toContain('pricelio has 2/3 approved controls (incomplete coverage)')
-    expect(result.controls).toHaveLength(30)
+    expect(result.controls).toHaveLength(33)
   })
 
   it('rejects a second control for the same reference product within a source', () => {
@@ -110,7 +110,7 @@ describe('approved control catalogue', () => {
     expect(messages).toContain('Control 1.2 references the same product as control 1.1 in pricelio; it does not count towards coverage')
     expect(messages).toContain('balticxl has 2/3 approved controls (incomplete coverage)')
     expect(messages).toContain('pricelio has 2/3 approved controls (incomplete coverage)')
-    expect(result.controls).toHaveLength(31)
+    expect(result.controls).toHaveLength(34)
   })
 
   it('allows the same reference product in different sources', () => {
@@ -161,6 +161,7 @@ describe('product name validation', () => {
     expect(dry.reasons[0]).toContain('lacks expected name token(s) "dry"')
     expect(evaluate(approved('5.3'), 'Degtinė Absolut Vodka Citron').reasons[0]).toContain('"elyx"')
     expect(evaluate(approved('8.3'), 'TANQUERAY London Dry 0.7L gin').outcome).toBe('FAIL')
+    expect(evaluate(approved('12.3'), 'Tyrė Monin pasiflorų 0,7 l').reasons[0]).toContain('"sirupas"')
   })
 
   // Titles returned by the production adapters during the 2026-12-22 live run.
@@ -195,6 +196,9 @@ describe('product name validation', () => {
     '11.1': 'Kartaus skonio spiritinis gėrimas APEROL, 0,7 l, 700 ml',
     '11.2': 'Gazuotas gėrimas SCHWEPPES TONIC, 1.5 l',
     '11.3': 'Gazuotas gėrimas SPRITE, 1.5 l',
+    '12.1': 'Spiritinis gėrimas Aperol 1 l',
+    '12.2': 'Viskis Jameson 0,7 l',
+    '12.3': 'Sirupas Monin pasiflorų 0,7 l',
   }
 
   it.each(Object.entries(LIVE_TITLES))('accepts the localized live title for control %s', (id, title) => {
@@ -352,8 +356,8 @@ describe('single-source runs', () => {
   })
 
   it('rejects an unknown source and lists the valid ones', async () => {
-    await expect(runHealthCheck({ catalogue, sources: SOURCES, sourceFilter: 'vynomeka' })).rejects.toThrow(UnknownSourceError)
-    await expect(runHealthCheck({ catalogue, sources: SOURCES, sourceFilter: 'vynomeka' })).rejects.toThrow(/Valid sources: pricelio, rimi/)
+    await expect(runHealthCheck({ catalogue, sources: SOURCES, sourceFilter: 'unknownshop' })).rejects.toThrow(UnknownSourceError)
+    await expect(runHealthCheck({ catalogue, sources: SOURCES, sourceFilter: 'unknownshop' })).rejects.toThrow(/Valid sources: pricelio, rimi/)
   })
 })
 

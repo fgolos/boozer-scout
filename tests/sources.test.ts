@@ -1,5 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { FileCache } from '@/lib/cache'
+import { searchSource } from '@/lib/search'
 import { amberdrinks, extractAmberdrinks, parseAmberdrinks } from '@/lib/sources/amberdrinks'
 import { balticxl, extractBalticXl, parseBalticXl } from '@/lib/sources/balticxl'
 import { extractDrinkas, parseDrinkas } from '@/lib/sources/drinkas'
@@ -15,6 +18,7 @@ import {
   parseSmartAkcijaSearchResults,
 } from '@/lib/sources/smartakcija'
 import { absoluteUrl, detectBlockedPage, extractionPayload, withRequestLog, type RequestRecord } from '@/lib/sources/http'
+import { extractVynomeka, parseVynomeka, searchVynomeka, vynomeka } from '@/lib/sources/vynomeka'
 import { anereta, extractWoo, parseWoo, type WooProduct } from '@/lib/sources/woocommerce'
 
 const fixture = (name: string) => readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
@@ -115,6 +119,26 @@ describe('source parsers (saved fixtures)', () => {
       url: 'https://www.amberdrinks.lt/tequila-rooster-rojo-blanco-0-8',
     })
     expect(offers.find((o) => o.title === 'Rooster Rojo Ahumado')).toMatchObject({ price: 33.99, volumeL: 0.7, abv: 40 })
+  })
+
+  it('vynomeka html reads split euro/cent prices, discounts and product identity', () => {
+    const offers = parseVynomeka(fixture('vynomeka.html'))
+    expect(offers).toHaveLength(10)
+    expect(offers.every((o) => o.storeId === 'vynomeka' && o.storeName === 'Vynomeka' && o.channel === 'online')).toBe(true)
+    expect(offers.find((o) => o.url === 'https://www.vynomeka.lt/viskis-jameson-07-l')).toMatchObject({
+      title: 'Viskis Jameson 0,7 l',
+      price: 21.95,
+      regularPrice: null,
+      volumeL: 0.7,
+      packCount: 1,
+      inStock: true,
+      urlKind: 'product',
+      sourceProductId: '612',
+      imageUrl: 'https://www.vynomeka.lt/images/uploader/vi/384x288.g/viskis-jameson-07-l-2-1.jpg',
+    })
+    expect(offers.find((o) => o.title === 'Viskis Jameson 0,05 l mini')).toMatchObject({ price: 3.85, volumeL: 0.05 })
+    expect(offers.find((o) => o.title === 'Putojanti arbata T Chai 0,75 l')).toMatchObject({ price: 8.45, regularPrice: 11.3 })
+    expect(offers.some((o) => o.ean)).toBe(false)
   })
 
   it('pricelio skips online Rimi rows covered by its adapter and maps chain shelf prices', () => {
@@ -308,6 +332,7 @@ describe('source failure classification', () => {
       [extractRimi, 'rimi-empty.html'],
       [extractDrinkas, 'drinkas-empty.html'],
       [extractBalticXl, 'balticxl-empty.html'],
+      [extractVynomeka, 'vynomeka-empty.html'],
     ] as const) {
       const payload = extractionPayload(extract(fixture(name)))
       expect(payload, name).toMatchObject({ offers: [], extraction: { listings: 0, parsed: 0 } })
@@ -317,7 +342,7 @@ describe('source failure classification', () => {
 
   it('treats a page without listings or an empty-results message as a structure failure', () => {
     const changed = '<html><body><div class="new-search-layout"><article>Aperol</article></div></body></html>'
-    for (const extract of [extractRimi, extractDrinkas, extractBalticXl, extractAmberdrinks]) {
+    for (const extract of [extractRimi, extractDrinkas, extractBalticXl, extractAmberdrinks, extractVynomeka]) {
       expect(() => extractionPayload(extract(changed))).toThrow(expect.objectContaining({ name: 'SourceError', kind: 'structure' }))
     }
   })
@@ -380,5 +405,164 @@ describe('source failure classification', () => {
   it('recognises Cloudflare challenges but not ordinary pages', () => {
     expect(detectBlockedPage('<html><head><title>Just a moment...</title></head></html>')).toBe('Cloudflare challenge page')
     expect(detectBlockedPage(fixture('rimi.html'))).toBeNull()
+    expect(detectBlockedPage(fixture('vynomeka.html'))).toBeNull()
+  })
+
+  describe('vynomeka', () => {
+    const card = (pid: number, price: string, stock = true) =>
+      `<div class="product product-item" data-pid="${pid}"><div class="item-image-wrapper">` +
+      `${stock ? '<span class="in-stock-icon">&nbsp;</span>' : ''}</div>` +
+      `<a class="item-title" href="https://www.vynomeka.lt/p-${pid}"><span content="Product ${pid} 0,7 l">Product ${pid} 0,7 l</span></a>` +
+      `<strong class="pr vv price">${price}&nbsp;<span>€</span></strong></div>`
+    const page = (total: number, cards: string[]) =>
+      `<ul id="middle_blocks"><li><h2>Ieškojote: <span>x</span>. Rasta prekių: <span class="fwb">${total}</span></h2>` +
+      `<div class="product-list flex">${cards.join('')}</div></li></ul>`
+    const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => card(from + i, '9<sup>99</sup>'))
+
+    it('counts malformed split prices as unreadable instead of misreading them', () => {
+      const html = fixture('vynomeka.html')
+        .replace('21<sup class="fs0 fwn">95</sup>', '21<sup class="fs0 fwn">9</sup>')
+        .replace('3<sup class="fs0 fwn">85</sup>', 'Kaina<sup class="fs0 fwn">85</sup>')
+      const payload = extractionPayload(extractVynomeka(html))
+      expect(payload.offers).toHaveLength(8)
+      expect(payload.offers.some((o) => o.price > 1000)).toBe(false)
+      expect(payload.warning).toBe('2 of 10 listings could not be read (missing title or price)')
+    })
+
+    it('rejects cents moved out of <sup> instead of reading prices 100x too high', () => {
+      const allSmall = fixture('vynomeka.html').replaceAll('<sup class="fs0 fwn">', '<small class="fs0 fwn">').replaceAll('</sup>', '</small>')
+      const payload = extractionPayload(extractVynomeka(allSmall))
+      expect(payload.offers).toEqual([])
+      expect(payload.warning).toBe('10 of 10 listings could not be read (missing title or price)')
+
+      for (const cents of ['<small>85</small>', '<span>85</span>']) {
+        const html = fixture('vynomeka.html').replace('3<sup class="fs0 fwn">85</sup>', `3${cents}`)
+        const mini = extractionPayload(extractVynomeka(html))
+        expect(mini.offers, cents).toHaveLength(9)
+        expect(mini.offers.some((o) => o.price >= 100), cents).toBe(false)
+        expect(mini.warning, cents).toBe('1 of 10 listings could not be read (missing title or price)')
+      }
+    })
+
+    it('accepts unambiguous decimal prices', () => {
+      const html = fixture('vynomeka.html')
+        .replace('21<sup class="fs0 fwn">95</sup>', '21,95')
+        .replace('3<sup class="fs0 fwn">85</sup>', '<span>3.85</span>')
+      const payload = extractionPayload(extractVynomeka(html))
+      expect(payload.warning).toBeUndefined()
+      expect(payload.offers.find((o) => o.url === 'https://www.vynomeka.lt/viskis-jameson-07-l')?.price).toBe(21.95)
+      expect(payload.offers.map((o) => o.price)).toContain(3.85)
+    })
+
+    it('flags listings without a stock marker', () => {
+      const payload = extractionPayload(extractVynomeka(page(2, [card(1, '9<sup>99</sup>'), card(2, '5<sup>00</sup>', false)])))
+      expect(payload.offers.map((o) => [o.price, o.inStock])).toEqual([
+        [9.99, true],
+        [5, false],
+      ])
+      expect(payload.warning).toBe('1 listings had no stock status')
+    })
+
+    it('reads further result pages, de-duplicates listings and keeps results when a later page fails', async () => {
+      const pages: Record<string, string> = {
+        'https://www.vynomeka.lt/paieska?q=Monin': page(70, [card(1, '9<sup>99</sup>'), card(2, '8<sup>50</sup>')]),
+        'https://www.vynomeka.lt/paieska?q=Monin&offset=32': page(70, [card(2, '8<sup>50</sup>'), card(3, '7<sup>25</sup>')]),
+      }
+      const fetchPage = vi.fn(async (url: string) => {
+        if (!pages[url]) throw new Error('HTTP 502')
+        return pages[url]
+      })
+      const payload = await searchVynomeka('Monin', AbortSignal.timeout(1_000), fetchPage)
+      expect(fetchPage.mock.calls.map(([url]) => url)).toEqual([
+        'https://www.vynomeka.lt/paieska?q=Monin',
+        'https://www.vynomeka.lt/paieska?q=Monin&offset=32',
+        'https://www.vynomeka.lt/paieska?q=Monin&offset=64',
+      ])
+      expect(payload.offers.map((o) => o.sourceProductId)).toEqual(['1', '2', '3'])
+      expect(payload.warning).toBe('results page 3 could not be loaded (HTTP 502)')
+    })
+
+    it('caps pagination and warns that cheaper listings may be missing', async () => {
+      const fetchPage = vi.fn(async (url: string) => {
+        const offset = Number(/offset=(\d+)/.exec(url)?.[1] ?? 0)
+        return page(801, range(offset + 1, offset + 32))
+      })
+      const payload = await searchVynomeka('vynas', AbortSignal.timeout(1_000), fetchPage)
+      expect(fetchPage).toHaveBeenCalledTimes(4)
+      expect(payload.offers).toHaveLength(128)
+      expect(payload.warning).toBe('only the 128 most expensive of 801 results were read; refine the search')
+    })
+
+    describe('46-result search with a full first page', () => {
+      const first = 'https://www.vynomeka.lt/paieska?q=Monin'
+      const search = (page2: string) =>
+        searchVynomeka('Monin', AbortSignal.timeout(1_000), async (url) => (url === first ? page(46, range(1, 32)) : page2))
+
+      it('reads both pages without warnings', async () => {
+        const payload = await search(page(46, range(33, 46)))
+        expect(payload.offers).toHaveLength(46)
+        expect(payload.warning).toBeUndefined()
+        expect(payload.extraction).toMatchObject({ listings: 46, parsed: 46, unreadable: 0 })
+      })
+
+      it('tolerates legitimate overlap when stock shifts between pages', async () => {
+        const payload = await search(page(46, range(31, 45)))
+        expect(payload.offers).toHaveLength(45)
+        expect(payload.warning).toBeUndefined()
+      })
+
+      it('warns when the second page is not recognised', async () => {
+        const payload = await search('<html><body><h1>Techniniai darbai</h1></body></html>')
+        expect(payload.offers).toHaveLength(32)
+        expect(payload.warning).toBe('results page 2 was not recognised')
+      })
+
+      it('warns when the second page is unexpectedly empty', async () => {
+        const payload = await search(page(46, []))
+        expect(payload.offers).toHaveLength(32)
+        expect(payload.warning).toBe('results page 2 unexpectedly had no listings')
+      })
+
+      it('warns when the second page only repeats the first', async () => {
+        const payload = await search(page(46, range(1, 32)))
+        expect(payload.offers).toHaveLength(32)
+        expect(payload.extraction).toMatchObject({ listings: 32, parsed: 32 })
+        expect(payload.warning).toBe('results page 2 only repeated earlier listings')
+      })
+
+      it('keeps the warning when the partial result is served from the cache', async () => {
+        const cache = new FileCache(mkdtempSync(path.join(os.tmpdir(), 'scout-vynomeka-')))
+        const source = { ...vynomeka, search: (query: string, signal: AbortSignal) => searchVynomeka(query, signal, async () => page(46, range(1, 32))) }
+        try {
+          const fresh = await searchSource(source, 'Monin', { cache, ttlMs: 60_000 })
+          const cached = await searchSource(source, 'Monin', { cache, ttlMs: 60_000 })
+          expect(fresh).toMatchObject({ cached: false, warning: 'results page 2 only repeated earlier listings' })
+          expect(cached).toMatchObject({ cached: true, warning: 'results page 2 only repeated earlier listings' })
+          expect(cached.offers).toHaveLength(32)
+        } finally {
+          await cache.clear()
+        }
+      })
+    })
+
+    it('warns when pages load but materially fewer results than declared were read', async () => {
+      const pages: Record<string, string> = {
+        'https://www.vynomeka.lt/paieska?q=Monin': page(70, range(1, 32)),
+        'https://www.vynomeka.lt/paieska?q=Monin&offset=32': page(70, range(33, 40)),
+        'https://www.vynomeka.lt/paieska?q=Monin&offset=64': page(70, range(41, 50)),
+      }
+      const payload = await searchVynomeka('Monin', AbortSignal.timeout(1_000), async (url) => pages[url])
+      expect(payload.offers).toHaveLength(50)
+      expect(payload.warning).toBe('only 50 of 70 expected results were read; some products may be missing')
+    })
+
+    it('distinguishes genuine empty searches from blocked or refused requests', async () => {
+      vi.stubGlobal('fetch', htmlResponse(fixture('vynomeka-empty.html')))
+      await expect(vynomeka.search('Disaronno', AbortSignal.timeout(1_000))).resolves.toMatchObject({ offers: [] })
+      vi.stubGlobal('fetch', htmlResponse(fixture('amberdrinks-anubis.html')))
+      await expect(vynomeka.search('Aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'access' })
+      vi.stubGlobal('fetch', htmlResponse('Forbidden', 403))
+      await expect(vynomeka.search('Aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'access', status: 403 })
+    })
   })
 })

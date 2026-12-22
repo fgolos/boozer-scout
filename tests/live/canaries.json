@@ -443,6 +443,47 @@
       "referenceUrl": "https://smartakcija.lt/product/gazuotas-gerimas-sprite-1-5-l",
       "approvedBy": "owner",
       "confirmedAt": "2026-12-22"
+    },
+    {
+      "id": "12.1",
+      "sourceId": "vynomeka",
+      "query": "Aperol",
+      "expectedProduct": "Spiritinis gėrimas Aperol 1 l",
+      "nameTokens": [
+        "aperol"
+      ],
+      "volumeMl": 1000,
+      "referenceUrl": "https://www.vynomeka.lt/spiritinis-gerimas-aperol-1-l",
+      "approvedBy": "owner",
+      "confirmedAt": "2026-12-22"
+    },
+    {
+      "id": "12.2",
+      "sourceId": "vynomeka",
+      "query": "Jameson",
+      "expectedProduct": "Viskis Jameson 0,7 l",
+      "nameTokens": [
+        "jameson"
+      ],
+      "volumeMl": 700,
+      "referenceUrl": "https://www.vynomeka.lt/viskis-jameson-07-l",
+      "approvedBy": "owner",
+      "confirmedAt": "2026-12-22"
+    },
+    {
+      "id": "12.3",
+      "sourceId": "vynomeka",
+      "query": "Monin",
+      "expectedProduct": "Sirupas Monin pasiflorų 0,7 l",
+      "nameTokens": [
+        "sirupas",
+        "monin",
+        "pasifloru"
+      ],
+      "volumeMl": 700,
+      "referenceUrl": "https://www.vynomeka.lt/sirupas-monin-pasifloru-07-l",
+      "approvedBy": "owner",
+      "confirmedAt": "2026-12-22"
     }
   ]
 }

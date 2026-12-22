@@ -320,6 +320,8 @@ revisit notes.
 
 **Current integration:** [#10 - Integrate SmartAkcija as a supplemental price source](https://github.com/fgolos/boozer-scout/issues/10).
 
+**Vynomeka (#18, 2026-12-22): proceed.** Public server-rendered search (`/paieska`, allowed by robots.txt), no age gate or bot protection, direct access without the SmartAkcija proxy. Adds Vyno Meka walk-in/pickup shops (Vilnius, Kaunas, Utena) and mixer depth (Monin purées, juices and syrup flavours not found elsewhere), with a few cheaper minis and syrups; mainstream spirits are usually priced at or above the cheapest existing source. Maintenance: one HTML adapter with split euro/cent prices and capped pagination (most expensive first), covered by three owner-approved controls.
+
 **Production status (2026-12-18):** Direct SmartAkcija requests from Vercel initially returned HTTP 403. The owner explicitly authorized proxy-routed requests through the existing NordVPN SOCKS5 path; PR #14 uses that path and a 20-second source timeout. The final production deployment returned four fresh Aperol offers across Vynoteka and ePROMO with provenance and retailer URLs, and Search/Basket displayed the corresponding offers as intended. Basket regression tests verify Vynoteka pickup/delivery rules; live Basket selected shelf estimates, so that online route was not separately displayed. No independent legal review is claimed; no outage injection was performed.
 
 **Done when:** Record feasibility, lawful/public access constraints, incremental coverage,

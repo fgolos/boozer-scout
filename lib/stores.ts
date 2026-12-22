@@ -217,6 +217,34 @@ export const STORES: Record<string, StoreInfo> = {
       source: 'https://winemaker.lt/mokejimai-ir-pristatymas/',
     },
   },
+  // Vyno Meka (UAB "Mineraliniai vandenys ir alus") is a separate retailer from Vynoteka.
+  vynomeka: {
+    id: 'vynomeka',
+    name: 'Vynomeka',
+    homepage: 'https://www.vynomeka.lt',
+    searchUrl: (q) => `https://www.vynomeka.lt/paieska?q=${enc(q)}`,
+    channels: ['online', 'offline'],
+    shipping: {
+      deliveryFee: 4.5,
+      freeOver: 80,
+      minOrder: null,
+      pickup: {
+        fee: 0,
+        minOrder: null,
+        locations: [
+          { city: 'Vilnius', count: 2 },
+          { city: 'Kaunas', address: 'Savanorių pr. 192A' },
+          { city: 'Utena', address: 'Rašės g. 6' },
+        ],
+        listUrl: 'https://www.vynomeka.lt/kontaktai/parduotuves-vyno-meka',
+      },
+      notes:
+        'Courier €4.50, 1–3 business days; free above €80; no minimum order (checked at checkout 2026-12-22). ' +
+        'Free self-pickup at the Vyno Meka shops (Vilnius A. Goštauto g. 40B and Šiaurės g. 88, Kaunas, Utena). ' +
+        'Search lists orderable products only; web prices are shelf-price estimates for walk-in purchases. Alcohol is sold to buyers aged 20+.',
+      source: 'https://www.vynomeka.lt/pirkimo-taisykles/pirkimo-salygos',
+    },
+  },
   vynoteka: {
     id: 'vynoteka',
     name: 'Vynoteka',

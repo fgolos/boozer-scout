@@ -1,16 +1,22 @@
 import * as cheerio from 'cheerio'
-import { parseAbv, parsePrice, parseSize } from '../normalize'
+import { normalizeText, parseAbv, parsePrice, parseSize } from '../normalize'
 import { getStore } from '../stores'
 import type { Offer } from '../types'
-import { absoluteUrl, fetchText, type SourceAdapter } from './http'
+import { absoluteUrl, extractionPayload, fetchText, type SourceAdapter } from './http'
 
 const BASE = 'https://drinkas.lt'
 
 export function parseDrinkas(html: string): Offer[] {
+  return extractDrinkas(html).offers
+}
+
+export function extractDrinkas(html: string) {
   const $ = cheerio.load(html)
   const store = getStore('drinkas')
   const offers: Offer[] = []
-  $('.product-thumb').each((_, el) => {
+  const cards = $('.product-thumb')
+  let unreadable = 0
+  cards.each((_, el) => {
     const card = $(el)
     const link = card.find('h4.name a').first()
     const title = link.text().trim()
@@ -18,7 +24,10 @@ export function parseDrinkas(html: string): Offer[] {
     const newPrice = parsePrice(priceEl.find('.price-new').text())
     const oldPrice = parsePrice(priceEl.find('.price-old').text())
     const price = newPrice ?? parsePrice(priceEl.text())
-    if (!title || price == null || price <= 0) return
+    if (!title || price == null || price <= 0) {
+      unreadable++
+      return
+    }
     const img = card.find('.image img').first()
     const stockClass = card.find('.stock-status').attr('class') ?? ''
     const size = parseSize(title)
@@ -45,13 +54,15 @@ export function parseDrinkas(html: string): Offer[] {
       shelfPriceEstimateEligible,
     })
   })
-  return offers
+  // OpenCart: "Neradome prekių, atitinkančių paieškos kriterijus." when nothing matches.
+  const emptyMarker = normalizeText($('#content').text()).includes('neradome prekiu')
+  return { offers, listings: cards.length, unreadable, emptyMarker }
 }
 
 export const drinkas: SourceAdapter = {
   id: 'drinkas',
   name: getStore('drinkas').name,
   async search(query, signal) {
-    return parseDrinkas(await fetchText(getStore('drinkas').searchUrl!(query), signal))
+    return extractionPayload(extractDrinkas(await fetchText(getStore('drinkas').searchUrl!(query), signal)))
   },
 }

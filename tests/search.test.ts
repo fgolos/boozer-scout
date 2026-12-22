@@ -77,6 +77,30 @@ describe('searchSource', () => {
     expect(result).toMatchObject({ status: 'ok', warning: 'used a direct connection instead' })
   })
 
+  it('keeps warnings on cache hits for degraded results', async () => {
+    const warning = '1 of 3 listings could not be read (missing title or price)'
+    const src = adapter('e', vi.fn().mockResolvedValue({ offers: [{ title: 'Aperol 1L' } as Offer], warning }))
+    await searchSource(src, 'aperol', { cache, ttlMs: 60_000 })
+    expect(await searchSource(src, 'aperol', { cache, ttlMs: 60_000 })).toMatchObject({ cached: true, warning })
+  })
+
+  it('does not cache a suspicious empty result as a trustworthy "no results"', async () => {
+    const search = vi.fn().mockResolvedValue({ offers: [], warning: '3 of 3 listings could not be read (missing title or price)' })
+    const src = adapter('f', search)
+    await searchSource(src, 'aperol', { cache, ttlMs: 60_000 })
+    const second = await searchSource(src, 'aperol', { cache, ttlMs: 60_000 })
+    expect(second).toMatchObject({ cached: false, offers: [], warning: expect.stringContaining('could not be read') })
+    expect(search).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not cache failed searches', async () => {
+    const search = vi.fn().mockRejectedValue(new Error('Blocked by bot protection (Anubis human-verification page)'))
+    const src = adapter('g', search)
+    await searchSource(src, 'stoli', { cache, ttlMs: 60_000 })
+    await searchSource(src, 'stoli', { cache, ttlMs: 60_000 })
+    expect(search).toHaveBeenCalledTimes(2)
+  })
+
   it('yields results in completion order', async () => {
     const delayed = (id: string, ms: number) => adapter(id, () => new Promise((r) => setTimeout(() => r([]), ms)))
     const order: string[] = []

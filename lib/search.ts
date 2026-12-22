@@ -12,6 +12,9 @@ export type SearchOptions = {
 
 export const normalizeQueryKey = (q: string) => q.trim().toLowerCase().replace(/\s+/g, ' ')
 
+/** Older entries stored a bare offer array; newer ones keep the source warning alongside the offers. */
+type CachedResult = Offer[] | { offers: Offer[]; warning?: string }
+
 export async function searchSource(
   source: SourceAdapter,
   query: string,
@@ -22,11 +25,21 @@ export async function searchSource(
   const base = { sourceId: source.id, sourceName: source.name }
 
   if (!refresh) {
-    const hit = await cache.get<Offer[]>(key, ttlMs)
+    const hit = await cache.get<CachedResult>(key, ttlMs)
     if (hit) {
       const { isOfferFresh } = source
-      const offers = isOfferFresh ? hit.value.filter((offer) => isOfferFresh(offer, new Date())) : hit.value
-      return { ...base, status: 'ok', offers, cached: true, fetchedAt: hit.storedAt, durationMs: Date.now() - started }
+      const cachedOffers = Array.isArray(hit.value) ? hit.value : hit.value.offers
+      const warning = Array.isArray(hit.value) ? undefined : hit.value.warning
+      const offers = isOfferFresh ? cachedOffers.filter((offer) => isOfferFresh(offer, new Date())) : cachedOffers
+      return {
+        ...base,
+        status: 'ok',
+        offers,
+        ...(warning ? { warning } : {}),
+        cached: true,
+        fetchedAt: hit.storedAt,
+        durationMs: Date.now() - started,
+      }
     }
   }
 
@@ -34,7 +47,11 @@ export async function searchSource(
     const result = await source.search(query, AbortSignal.timeout(source.timeoutMs ?? timeoutMs))
     const offers = toOffers(result)
     const warning = warningOf(result)
-    await cache.set(key, offers).catch(() => undefined)
+    // An empty result that came with a warning (unreadable listings, proxy trouble, …) is suspicious:
+    // serve it, but don't let it masquerade as a trustworthy cached "no results" for the next 12 h.
+    if (offers.length > 0 || !warning) {
+      await cache.set<CachedResult>(key, warning ? { offers, warning } : { offers }).catch(() => undefined)
+    }
     return { ...base, status: 'ok', offers, warning, cached: false, fetchedAt: new Date().toISOString(), durationMs: Date.now() - started }
   } catch (err) {
     const error =

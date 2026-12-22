@@ -9,7 +9,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
-    "smoke": "vitest run --config vitest.smoke.config.ts"
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "cheerio": "^1.1.2",

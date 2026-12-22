@@ -23,6 +23,8 @@ export type Offer = {
   promotional?: boolean
   shelfPriceEstimateEligible?: boolean
   ean?: string | null
+  /** Source-native product identifier (e.g. a Pricelio product UUID), used for health-check identity. */
+  sourceProductId?: string
 }
 
 export type PickupLocation = {

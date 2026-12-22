@@ -1,7 +1,7 @@
 import { parseAbv, parseSize } from '../normalize'
 import { getStore } from '../stores'
 import type { Offer } from '../types'
-import { fetchJson, type SourceAdapter } from './http'
+import { expectShape, extractionPayload, fetchJson, type SourceAdapter } from './http'
 import { decode, type WooProduct } from './woocommerce'
 
 const BASE = 'https://prikeshop.lt'
@@ -14,11 +14,22 @@ const BASE = 'https://prikeshop.lt'
  * wine carafe sized in "GR"/"PCS") aren't bottle volumes and are left unparsed.
  */
 export function parsePrike(products: WooProduct[]): Offer[] {
+  return extractPrike(products).offers
+}
+
+export function extractPrike(products: WooProduct[]) {
+  expectShape(Array.isArray(products), 'a WooCommerce Store API product array')
   const store = getStore('prike')
-  return products.flatMap((p) => {
-    const div = 10 ** (p.prices.currency_minor_unit ?? 2)
-    const price = Number(p.prices.price) / div
-    if (!Number.isFinite(price) || price <= 0) return []
+  let unreadable = 0
+  let missingAvailability = 0
+  const offers = products.flatMap((p): Offer[] => {
+    const div = 10 ** (p.prices?.currency_minor_unit ?? 2)
+    const price = Number(p.prices?.price) / div
+    if (!p.name || !Number.isFinite(price) || price <= 0) {
+      unreadable++
+      return []
+    }
+    if (typeof p.is_in_stock !== 'boolean') missingAvailability++
     const regular = Number(p.prices.regular_price) / div
     const title = decode(p.name)
     const attr = (name: RegExp) => p.attributes?.find((a) => name.test(a.name))?.terms[0]?.name
@@ -44,12 +55,13 @@ export function parsePrike(products: WooProduct[]): Offer[] {
         volumeL: size?.volumeL ?? null,
         packCount: size?.packCount ?? 1,
         abv,
-        inStock: p.is_in_stock,
+        inStock: p.is_in_stock === true,
         channel: 'online',
         updatedAt: null,
       },
     ]
   })
+  return { offers, listings: products.length, unreadable, missingAvailability }
 }
 
 export const prike: SourceAdapter = {
@@ -66,7 +78,6 @@ export const prike: SourceAdapter = {
         warning = `Residential proxy failed (${err.message}); used a direct connection instead.`
       },
     })
-    const offers = parsePrike(products)
-    return warning ? { offers, warning } : offers
+    return extractionPayload(extractPrike(products), warning)
   },
 }

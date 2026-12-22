@@ -2,7 +2,7 @@ import * as cheerio from 'cheerio'
 import { parseAbv, parseSize } from '../normalize'
 import { getStore } from '../stores'
 import type { Offer } from '../types'
-import { fetchJson, type SourceAdapter } from './http'
+import { expectShape, extractionPayload, fetchJson, type SourceAdapter } from './http'
 
 export type WooProduct = {
   name: string
@@ -16,11 +16,22 @@ export type WooProduct = {
 export const decode = (s: string) => cheerio.load(`<p>${s}</p>`)('p').text().trim()
 
 export function parseWoo(products: WooProduct[], storeId: string): Offer[] {
+  return extractWoo(products, storeId).offers
+}
+
+export function extractWoo(products: WooProduct[], storeId: string) {
+  expectShape(Array.isArray(products), 'a WooCommerce Store API product array')
   const store = getStore(storeId)
-  return products.flatMap((p) => {
-    const div = 10 ** (p.prices.currency_minor_unit ?? 2)
-    const price = Number(p.prices.price) / div
-    if (!Number.isFinite(price) || price <= 0) return []
+  let unreadable = 0
+  let missingAvailability = 0
+  const offers = products.flatMap((p): Offer[] => {
+    const div = 10 ** (p.prices?.currency_minor_unit ?? 2)
+    const price = Number(p.prices?.price) / div
+    if (!p.name || !Number.isFinite(price) || price <= 0) {
+      unreadable++
+      return []
+    }
+    if (typeof p.is_in_stock !== 'boolean') missingAvailability++
     const regular = Number(p.prices.regular_price) / div
     const title = decode(p.name)
     const volumeAttr = p.attributes?.find((a) => /talpa|t[uū]ris|volume/i.test(a.name))
@@ -46,12 +57,13 @@ export function parseWoo(products: WooProduct[], storeId: string): Offer[] {
         volumeL: size?.volumeL ?? null,
         packCount: size?.packCount ?? 1,
         abv: parseAbv(title),
-        inStock: p.is_in_stock,
+        inStock: p.is_in_stock === true,
         channel: 'online',
         updatedAt: null,
       },
     ]
   })
+  return { offers, listings: products.length, unreadable, missingAvailability }
 }
 
 export function createWooAdapter(storeId: string, baseUrl: string, viaProxy = false): SourceAdapter {
@@ -67,8 +79,7 @@ export function createWooAdapter(storeId: string, baseUrl: string, viaProxy = fa
           warning = `Residential proxy failed (${err.message}); used a direct connection instead.`
         },
       })
-      const offers = parseWoo(products, storeId)
-      return warning ? { offers, warning } : offers
+      return extractionPayload(extractWoo(products, storeId), warning)
     },
   }
 }

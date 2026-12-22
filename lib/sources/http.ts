@@ -1,8 +1,113 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import https from 'node:https'
 import { SocksProxyAgent } from 'socks-proxy-agent'
 import type { Offer } from '../types'
 
-export type SearchPayload = { offers: Offer[]; warning?: string }
+export type ExtractionStats = {
+  /** Product listings/items found in the response before validation. */
+  listings: number
+  /** Listings converted into offers (after intentional source filters). */
+  parsed: number
+  /** Listings skipped because a title or price could not be read. */
+  unreadable: number
+  /** Listings whose stock status field was absent. */
+  missingAvailability: number
+}
+
+export type SearchPayload = { offers: Offer[]; warning?: string; extraction?: ExtractionStats }
+
+export type SourceErrorKind = 'access' | 'http' | 'format' | 'structure'
+
+/** A classified source failure, so callers can tell blocking and layout changes from genuine empty results. */
+export class SourceError extends Error {
+  constructor(
+    readonly kind: SourceErrorKind,
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message)
+    this.name = 'SourceError'
+  }
+}
+
+export type RequestRecord = {
+  url: string
+  via: 'direct' | 'proxy'
+  status: number | null
+  contentType: string | null
+  bytes: number | null
+  durationMs: number
+  error?: string
+  /** Raw response body (bounded); only captured inside `withRequestLog` for health diagnostics. */
+  body?: string
+}
+
+const requestLog = new AsyncLocalStorage<RequestRecord[]>()
+const MAX_LOGGED_BODY = 200_000
+
+/** Records every source request made by `fn` (including bounded bodies) for local diagnostics. */
+export function withRequestLog<T>(records: RequestRecord[], fn: () => Promise<T>): Promise<T> {
+  return requestLog.run(records, fn)
+}
+
+function logRequest(record: RequestRecord) {
+  const records = requestLog.getStore()
+  if (!records) return
+  records.push(record.body && record.body.length > MAX_LOGGED_BODY ? { ...record, body: record.body.slice(0, MAX_LOGGED_BODY) } : record)
+}
+
+const CHALLENGE_PATTERNS: [RegExp, string][] = [
+  [/<title>\s*Human verification\s*<\/title>|anubis_challenge/i, 'Anubis human-verification page'],
+  [/<title>\s*Just a moment\.\.\.\s*<\/title>|id="challenge-form"|cf-browser-verification/i, 'Cloudflare challenge page'],
+  [/<title>\s*Attention Required! \| Cloudflare\s*<\/title>/i, 'Cloudflare block page'],
+  [/<title>\s*(Access denied|Request blocked)[^<]*<\/title>/i, 'access-denied page'],
+]
+
+/** Recognises bot-protection pages that are served with HTTP 200 instead of an error status. */
+export function detectBlockedPage(body: string): string | null {
+  const head = body.slice(0, 20_000)
+  return CHALLENGE_PATTERNS.find(([pattern]) => pattern.test(head))?.[1] ?? null
+}
+
+function checkResponse(status: number, body: string): void {
+  if (status >= 400) {
+    const access = [401, 403, 407, 429, 451].includes(status)
+    throw new SourceError(access ? 'access' : 'http', `HTTP ${status}`, status)
+  }
+  const blocked = detectBlockedPage(body)
+  if (blocked) throw new SourceError('access', `Blocked by bot protection (${blocked})`, status)
+}
+
+const SKIPPED_REASON = 'could not be read (missing title or price)'
+
+/**
+ * Turns a parser's raw extraction into a search payload. A page with neither listings nor a recognised
+ * empty-results message is treated as a structural failure instead of a genuine empty result, and
+ * partial extraction keeps the usable offers while surfacing a warning.
+ */
+export function extractionPayload(
+  extraction: { offers: Offer[]; listings: number; unreadable: number; missingAvailability?: number; emptyMarker?: boolean },
+  warning?: string,
+): SearchPayload {
+  const { offers, listings, unreadable, missingAvailability = 0, emptyMarker } = extraction
+  if (listings === 0 && emptyMarker === false) {
+    throw new SourceError('structure', 'Search page not recognised: no product listings or empty-results message found')
+  }
+  const warnings = [
+    unreadable > 0 && `${unreadable} of ${listings} listings ${SKIPPED_REASON}`,
+    missingAvailability > 0 && `${missingAvailability} listings had no stock status`,
+    warning,
+  ].filter((w): w is string => Boolean(w))
+  return {
+    offers,
+    ...(warnings.length ? { warning: warnings.join('; ') } : {}),
+    extraction: { listings, parsed: offers.length, unreadable, missingAvailability },
+  }
+}
+
+export function extractionOf(result: Offer[] | SearchPayload): ExtractionStats | undefined {
+  return Array.isArray(result) ? undefined : result.extraction
+}
 
 export type SourceAdapter = {
   id: string
@@ -42,7 +147,8 @@ function getProxyAgent(): SocksProxyAgent | null {
 
 /** Node's `https` + a SOCKS5 agent; `fetch` (undici) doesn't support SOCKS dispatchers directly. */
 function fetchViaProxyAgent(url: string, signal: AbortSignal, agent: SocksProxyAgent, accept: string): Promise<string> {
-  return new Promise((resolve, reject) => {
+  const started = Date.now()
+  return new Promise<string>((resolve, reject) => {
     const req = https.request(
       url,
       { agent, headers: { 'user-agent': UA, accept, 'accept-language': 'lt,en;q=0.8', 'accept-encoding': 'identity' } },
@@ -52,32 +158,67 @@ function fetchViaProxyAgent(url: string, signal: AbortSignal, agent: SocksProxyA
           fetchViaProxyAgent(new URL(res.headers.location, url).toString(), signal, agent, accept).then(resolve, reject)
           return
         }
-        if (!res.statusCode || res.statusCode >= 400) {
-          res.resume()
-          reject(new Error(`HTTP ${res.statusCode}`))
-          return
-        }
         const chunks: Buffer[] = []
         res.on('data', (c: Buffer) => chunks.push(c))
-        res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+        res.on('end', () => {
+          const body = Buffer.concat(chunks).toString('utf8')
+          const status = res.statusCode ?? 0
+          logRequest({
+            url,
+            via: 'proxy',
+            status,
+            contentType: res.headers['content-type'] ?? null,
+            bytes: body.length,
+            durationMs: Date.now() - started,
+            body,
+          })
+          try {
+            checkResponse(status || 500, body)
+            resolve(body)
+          } catch (err) {
+            reject(err)
+          }
+        })
         res.on('error', reject)
       },
     )
-    req.on('error', reject)
+    req.on('error', (err) => {
+      logRequest({ url, via: 'proxy', status: null, contentType: null, bytes: null, durationMs: Date.now() - started, error: err.message })
+      reject(err)
+    })
     signal.addEventListener('abort', () => req.destroy(new Error('Timed out')), { once: true })
     req.end()
   })
 }
 
 async function directFetch(url: string, signal: AbortSignal, accept: string): Promise<string> {
-  const res = await fetch(url, {
-    signal,
-    headers: { 'user-agent': UA, accept, 'accept-language': 'lt,en;q=0.8' },
-    redirect: 'follow',
-    cache: 'no-store',
+  const started = Date.now()
+  let res: Response
+  let body: string
+  try {
+    res = await fetch(url, {
+      signal,
+      headers: { 'user-agent': UA, accept, 'accept-language': 'lt,en;q=0.8' },
+      redirect: 'follow',
+      cache: 'no-store',
+    })
+    body = await res.text()
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    logRequest({ url, via: 'direct', status: null, contentType: null, bytes: null, durationMs: Date.now() - started, error: message })
+    throw err
+  }
+  logRequest({
+    url,
+    via: 'direct',
+    status: res.status,
+    contentType: res.headers.get('content-type'),
+    bytes: body.length,
+    durationMs: Date.now() - started,
+    body,
   })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return res.text()
+  checkResponse(res.status, body)
+  return body
 }
 
 export type FetchOpts = { viaProxy?: boolean; onFallback?: (proxyErr: Error) => void }
@@ -110,7 +251,17 @@ export async function fetchText(
 }
 
 export async function fetchJson<T>(url: string, signal: AbortSignal, opts?: FetchOpts): Promise<T> {
-  return JSON.parse(await fetchText(url, signal, 'application/json', opts)) as T
+  const text = await fetchText(url, signal, 'application/json', opts)
+  try {
+    return JSON.parse(text) as T
+  } catch (err) {
+    throw new SourceError('format', `Malformed JSON response (${err instanceof Error ? err.message : String(err)})`)
+  }
+}
+
+/** Rejects a JSON payload whose top-level shape no longer matches what the parser expects. */
+export function expectShape(valid: boolean, description: string): void {
+  if (!valid) throw new SourceError('format', `Unexpected response format: expected ${description}`)
 }
 
 const TRACKING_PARAMS = /^(search|q|utm_.*|_.*)$/

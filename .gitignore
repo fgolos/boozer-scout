@@ -13,6 +13,9 @@ build/
 # Price cache
 .cache/
 
+# Local source health reports (npm run smoke)
+/reports/
+
 # Logs
 npm-debug.log*
 

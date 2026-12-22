@@ -5,7 +5,7 @@ import { matchOffer, parseQuery, tokenize } from '../match'
 import { normalizeText, parseAbv, parsePrice, parseSize } from '../normalize'
 import { storeIdFromName, STORES } from '../stores'
 import type { Channel, Offer } from '../types'
-import { absoluteUrl, fetchText, type SourceAdapter } from './http'
+import { absoluteUrl, fetchText, SourceError, type SearchPayload, type SourceAdapter } from './http'
 
 const BASE = 'https://smartakcija.lt'
 const MAX_PRODUCT_PAGES = 4
@@ -63,6 +63,8 @@ export type SmartAkcijaOffer = Omit<Offer, 'channel'> & {
 export type SmartAkcijaSearchResult = {
   offers: SmartAkcijaOffer[]
   rejected: SmartAkcijaOffer[]
+  /** Matching product pages selected from the search results (capped). */
+  productPages: number
   requestCount: number
   durationMs: number
   warning?: string
@@ -157,7 +159,7 @@ function productJsonLd($: cheerio.CheerioAPI): ProductJsonLd {
     try {
       value = JSON.parse(source)
     } catch (error) {
-      throw new Error(`Invalid SmartAkcija JSON-LD: ${error instanceof Error ? error.message : String(error)}`)
+      throw new SourceError('format', `Invalid SmartAkcija JSON-LD: ${error instanceof Error ? error.message : String(error)}`)
     }
     const entries = Array.isArray(value) ? value : [value]
     for (const entry of entries) {
@@ -173,7 +175,7 @@ function productJsonLd($: cheerio.CheerioAPI): ProductJsonLd {
       }
     }
   }
-  throw new Error('SmartAkcija product page has no Product JSON-LD')
+  throw new SourceError('structure', 'SmartAkcija product page has no Product JSON-LD')
 }
 
 function jsonLdOffers(product: ProductJsonLd): JsonLdOffer[] {
@@ -282,7 +284,7 @@ export function parseSmartAkcijaProduct(html: string, provenanceUrl: string, now
   const $ = cheerio.load(html)
   const product = productJsonLd($)
   const title = product.name?.trim()
-  if (!title) throw new Error('SmartAkcija Product JSON-LD has no name')
+  if (!title) throw new SourceError('structure', 'SmartAkcija Product JSON-LD has no name')
   const size = parseSize(title)
   const ean = product.gtin13 ?? product.gtin12 ?? product.gtin8 ?? product.gtin ?? null
   const schemaOffers = jsonLdOffers(product)
@@ -357,7 +359,7 @@ function absoluteImage(src: string | undefined, base: string): string | null {
 export function parseSmartAkcijaSearchResults(html: string, query: string): ProductLink[] {
   const $ = cheerio.load(html)
   if (!normalizeText($('h1').first().text()).includes('paieska')) {
-    throw new Error('SmartAkcija search page is missing its expected results heading')
+    throw new SourceError('structure', 'SmartAkcija search page is missing its expected results heading')
   }
   const found = new Map<string, ProductLink>()
   $('a.pcard-name-link[href^="/product/"]').each((_, element) => {
@@ -411,6 +413,7 @@ export async function searchSmartAkcijaPrototype(query: string, signal: AbortSig
   return {
     offers,
     rejected,
+    productPages: links.length,
     requestCount,
     durationMs: Math.round(performance.now() - started),
     ...(warning ? { warning } : {}),
@@ -456,6 +459,19 @@ export function mapSmartAkcijaOffer(offer: SmartAkcijaOffer): Offer | null {
   }
 }
 
+/** Converts a SmartAkcija pipeline result into the payload Scout serves (trusted Vynoteka/Promo offers only). */
+export function toSmartAkcijaPayload({ offers, productPages, warning }: SmartAkcijaSearchResult): SearchPayload {
+  const mappedOffers = offers.flatMap((offer) => {
+    const mapped = mapSmartAkcijaOffer(offer)
+    return mapped ? [mapped] : []
+  })
+  return {
+    offers: mappedOffers,
+    ...(warning ? { warning } : {}),
+    extraction: { listings: productPages, parsed: mappedOffers.length, unreadable: 0, missingAvailability: 0 },
+  }
+}
+
 export const smartakcija: SourceAdapter = {
   id: 'smartakcija',
   name: 'SmartAkcija',
@@ -463,11 +479,6 @@ export const smartakcija: SourceAdapter = {
   cacheVersion: 1,
   isOfferFresh: isCachedSmartAkcijaOfferFresh,
   async search(query, signal) {
-    const { offers, warning } = await searchSmartAkcijaPrototype(query, signal)
-    const mappedOffers = offers.flatMap((offer) => {
-      const mapped = mapSmartAkcijaOffer(offer)
-      return mapped ? [mapped] : []
-    })
-    return warning ? { offers: mappedOffers, warning } : mappedOffers
+    return toSmartAkcijaPayload(await searchSmartAkcijaPrototype(query, signal))
   },
 }

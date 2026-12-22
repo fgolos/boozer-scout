@@ -147,7 +147,7 @@ npm run dev        # http://localhost:3000
 | `npm run dev` | Dev server |
 | `npm run build` / `npm start` | Production build / serve |
 | `npm test` | Unit tests (parsers run against saved fixtures in `tests/fixtures`) |
-| `npm run smoke` | Live smoke test hitting the real stores (`SMOKE_QUERY=aperol npm run smoke`) |
+| `npm run smoke` | Manual live source health check against the owner-approved controls; `npm run smoke -- --source balticxl` checks one source. See [Source health checks](#source-health-checks). |
 | `npm run lint` | ESLint |
 
 ### Environment variables (optional)
@@ -158,6 +158,63 @@ npm run dev        # http://localhost:3000
 | `CACHE_DIR` | `.cache/search` (OS temp dir on Vercel) | Where the file cache lives |
 | `NORD_SOCKS_USER` / `NORD_SOCKS_PASS` | — | NordVPN **service credentials** (Nord Account → Advanced settings → Set up manually → Service credentials — not your login). Routes Pricelio, Bottlery, and SmartAkcija through a residential SOCKS5 proxy; see below. |
 | `NORD_SOCKS_HOST` | `se.socks.nordhold.net:1080` | SOCKS5 proxy host:port, if you want a different NordVPN exit than Sweden |
+
+## Source health checks
+
+`npm run smoke` is a **manual** health check (run it about once a week, or after a source looks odd). It is not part
+of `npm test`, CI or any schedule, and nothing runs it in the background.
+
+```bash
+npm run smoke                        # all 11 sources, 33 approved controls
+npm run smoke -- --source balticxl   # one source; no other source is queried
+SMOKE_QUERY="lillet blanc" npm run smoke [-- --source rimi]   # ad-hoc search instead of the controls
+```
+
+- **Controls.** `tests/live/canaries.json` holds three owner-approved control products per registered source
+  (query, expected product, volume, reference URL, confirmation date). The check fails as *incomplete coverage* if a
+  source has fewer than three approved controls or a control is malformed, unapproved, for an unknown source, or points
+  at the same reference product as another control of that source (the same product in different sources is fine).
+- **What it runs.** Each control's query goes through the real production adapter (`source.search`) with fresh,
+  uncached requests and the usual proxy settings, at most three sources in parallel and one query at a time per source.
+  Reference pages are never fetched directly: a control passes only when the search pipeline itself returns it.
+- **Identity.** A control is identified by its reference: the product URL (scheme, `www.`, case, trailing slash and
+  query string ignored), the Rimi product code, the Pricelio product UUID, or the SmartAkcija product page. Name and
+  size alone are never enough. A same-name, same-volume listing under a different identity is reported as a
+  *probable* replacement, not a pass. The matched listing's title must also contain every normalised `nameTokens`
+  entry (brand and variant; case, diacritics and punctuation ignored), so a correct link with the wrong product name
+  fails. It must also have the approved volume, a plausible price and a valid link; stock status is checked where the
+  source provides it.
+- **Statuses.**
+  - `PASS`: everything was found.
+  - `WARNING`: exit code 0. Some controls are missing, out of stock or slow, or the source reported partial
+    extraction or a proxy fallback.
+  - `FAIL`: a search errored (access, HTTP, timeout, transport, format or structure), a matched control had invalid
+    data, or no control was found at all.
+  - `INCOMPLETE`: approved coverage is missing.
+
+  `FAIL` and `INCOMPLETE` exit non-zero.
+- **Reports.** Every run writes a local, gitignored folder under `reports/source-health/<timestamp>[-<source>]/`:
+  - `summary.md`: per-source and per-control table.
+  - `results.json`: expected vs actual, extraction counts, request status, size and timing.
+  - `investigation.md`: only when something is not `PASS`. Contains an unverified hypothesis, the reproduction command
+    and a ready-to-paste Copilot investigation prompt.
+  - `excerpts/`: sanitised response excerpts of at most about 4 KB each, with IPs, e-mails, credentials and tokens
+    redacted. Offer snapshots (titles, links) in every report file get the same redaction.
+
+  Nothing is uploaded and no issue is created automatically.
+
+### Replacing a control
+
+Controls are an owner-approved baseline. Never swap, remove or loosen one to make a check pass.
+
+1. Investigate the failure first, using `investigation.md`. A retailer assortment or URL change is different from a
+   parser regression or a local access problem (check Vercel Preview for the latter).
+2. If the product really is gone, the owner picks a replacement and manually verifies it on the source: the exact
+   product, its volume and its reference URL (Pricelio product UUID page, SmartAkcija product page or retailer product
+   page).
+3. Update the entry in `tests/live/canaries.json` with the new values and the new `confirmedAt` date, keeping
+   `approvedBy: "owner"`.
+4. Run `npm test` (catalogue completeness) and `npm run smoke -- --source <id>`.
 
 ## Deployment
 
@@ -184,13 +241,20 @@ ranking, filters, matching run client-side (lib/match.ts, lib/scoring.ts)
 
 - Each adapter exports a pure `parseX()` function (unit tested against fixtures) and a `search()` that
   fetches with a 10 s timeout. A failing store never breaks the search — it just shows as ✗.
-- The cache sits behind a small `Cache` interface so it can be swapped for Redis / Supabase when deployed.
+- The cache sits behind a small `Cache` interface so it can be swapped for Redis / Supabase when deployed. Results
+  keep their source warnings on cache hits, and an empty result that came with a warning (e.g. unreadable listings)
+  is not cached, so it can't pose as a trustworthy "no results".
+- Adapters raise classified `SourceError`s (`access` for 401/403/429 and bot-protection pages, `http`, `format`,
+  `structure` when a page has neither listings nor a recognised empty-results message). Partial extraction keeps the
+  usable offers and adds a warning.
 
 ### Adding a store
 
 1. Add the store (and its delivery policy) to `lib/stores.ts`.
 2. Write `lib/sources/<store>.ts` exporting `parse<Store>()` and a `SourceAdapter`.
 3. Register it in `lib/sources/index.ts`, save a fixture under `tests/fixtures/` and add a parser test.
+4. Add a health-check profile in `lib/health/sources.ts` and three owner-approved controls to `tests/live/canaries.json`
+   (`npm test` fails until coverage is complete).
 
 ## Tech
 

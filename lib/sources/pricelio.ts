@@ -1,9 +1,10 @@
 import { parseAbv, parseSize } from '../normalize'
 import { getStore, STORES, storeIdFromName } from '../stores'
 import type { Offer } from '../types'
-import { fetchJson, type SourceAdapter } from './http'
+import { expectShape, extractionPayload, fetchJson, type SourceAdapter } from './http'
 
 type PricelioItem = {
+  product_id?: string | null
   name: string
   image_url: string | null
   pack_size_value: number | null
@@ -29,10 +30,19 @@ const UNIT_TO_L: Record<string, number> = { ml: 0.001, cl: 0.01, l: 1 }
 const DIRECT_CHAINS = new Set(['rimi'])
 
 export function parsePricelio(items: PricelioItem[], query: string): Offer[] {
-  return items.flatMap((item) => {
-    const chainId = CHAIN_IDS[item.store_chain.toLowerCase()] ?? storeIdFromName(item.store_chain)
+  return extractPricelio(items, query).offers
+}
+
+export function extractPricelio(items: PricelioItem[], query: string) {
+  expectShape(Array.isArray(items), 'a Pricelio search result array')
+  let unreadable = 0
+  const offers = items.flatMap((item): Offer[] => {
     const price = item.best_price
-    if (price == null || price <= 0) return []
+    if (!item.name || typeof item.store_chain !== 'string' || price == null || price <= 0) {
+      unreadable++
+      return []
+    }
+    const chainId = CHAIN_IDS[item.store_chain.toLowerCase()] ?? storeIdFromName(item.store_chain)
     const channel = item.best_source === 'ONLINE' ? 'online' : 'offline'
     if (DIRECT_CHAINS.has(chainId) && channel === 'online') return []
     const store = getStore(chainId, item.store_chain, channel)
@@ -58,9 +68,11 @@ export function parsePricelio(items: PricelioItem[], query: string): Offer[] {
         inStock: true,
         channel,
         updatedAt: item.updated_at,
+        ...(item.product_id ? { sourceProductId: item.product_id } : {}),
       },
     ]
   })
+  return { offers, listings: items.length, unreadable }
 }
 
 export const pricelio: SourceAdapter = {
@@ -75,7 +87,6 @@ export const pricelio: SourceAdapter = {
         warning = `Residential proxy failed (${err.message}); used a direct connection instead.`
       },
     })
-    const offers = parsePricelio(items, query)
-    return warning ? { offers, warning } : offers
+    return extractionPayload(extractPricelio(items, query), warning)
   },
 }

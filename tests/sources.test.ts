@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { parseAmberdrinks } from '@/lib/sources/amberdrinks'
-import { parseBalticXl } from '@/lib/sources/balticxl'
-import { parseDrinkas } from '@/lib/sources/drinkas'
-import { parseGerimas } from '@/lib/sources/gerimas'
-import { parsePricelio } from '@/lib/sources/pricelio'
+import { amberdrinks, extractAmberdrinks, parseAmberdrinks } from '@/lib/sources/amberdrinks'
+import { balticxl, extractBalticXl, parseBalticXl } from '@/lib/sources/balticxl'
+import { extractDrinkas, parseDrinkas } from '@/lib/sources/drinkas'
+import { gerimas, parseGerimas } from '@/lib/sources/gerimas'
+import { extractPricelio, parsePricelio } from '@/lib/sources/pricelio'
 import { parsePrike } from '@/lib/sources/prike'
-import { parseRimi } from '@/lib/sources/rimi'
+import { extractRimi, parseRimi, rimi } from '@/lib/sources/rimi'
 import {
   isSameSmartAkcijaOffer,
   mapSmartAkcijaOffer,
@@ -14,8 +14,8 @@ import {
   parseSmartAkcijaProduct,
   parseSmartAkcijaSearchResults,
 } from '@/lib/sources/smartakcija'
-import { absoluteUrl } from '@/lib/sources/http'
-import { parseWoo } from '@/lib/sources/woocommerce'
+import { absoluteUrl, detectBlockedPage, extractionPayload, withRequestLog, type RequestRecord } from '@/lib/sources/http'
+import { anereta, extractWoo, parseWoo, type WooProduct } from '@/lib/sources/woocommerce'
 
 const fixture = (name: string) => readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
 const json = (name: string) => JSON.parse(fixture(name))
@@ -184,9 +184,9 @@ describe('source parsers (saved fixtures)', () => {
     const results = parseSmartAkcijaSearchResults(fixture('smartakcija-search.html'), 'Aperol 700 ml')
     expect(results.map((result) => result.url)).toEqual(['https://smartakcija.lt/product/aperol-700'])
     expect(parseSmartAkcijaSearchResults(fixture('smartakcija-search.html'), 'Coca-Cola 2 l')).toEqual([])
-    expect(matchesSmartAkcijaProduct('Coca-Cola Zero 2 l', 'Gazuotas gėrimas COCA-COLA ZERO, 2 l')).toBe(true)
-    expect(matchesSmartAkcijaProduct('Coca-Cola 2 l', 'Gazuotas gėrimas COCA-COLA ZERO, 2 l')).toBe(false)
-    expect(matchesSmartAkcijaProduct('Hendrick’s Gin 700 ml', 'Hendrick’s Gin Neptunia 700 ml')).toBe(false)
+    expect(matchesSmartAkcijaProduct('Coca-Cola Zero 2 l', 'Gazuotas gД—rimas COCA-COLA ZERO, 2 l')).toBe(true)
+    expect(matchesSmartAkcijaProduct('Coca-Cola 2 l', 'Gazuotas gД—rimas COCA-COLA ZERO, 2 l')).toBe(false)
+    expect(matchesSmartAkcijaProduct('HendrickвЂ™s Gin 700 ml', 'HendrickвЂ™s Gin Neptunia 700 ml')).toBe(false)
   })
 
   it('SmartAkcija product parser retains provenance and retailer offers but trusts only fresh, valid observations', () => {
@@ -287,5 +287,98 @@ describe('absoluteUrl', () => {
       'https://drinkas.lt/index.php?route=product%2Fproduct&product_id=22412',
     )
     expect(absoluteUrl('/products/campari?_pos=1&_sid=abc&_ss=r', 'https://gerimas.lt')).toBe('https://gerimas.lt/products/campari')
+  })
+})
+
+
+describe('source failure classification', () => {
+  const htmlResponse = (body: string, status = 200, type = 'text/html') =>
+    vi.fn().mockResolvedValue(new Response(body, { status, headers: { 'content-type': type } }))
+  const woo = (overrides: Partial<WooProduct> = {}): WooProduct => ({
+    name: 'Aperol 1L',
+    permalink: 'https://www.anereta.lt/produktas/spiritinis-gerimas-aperol-1l/',
+    prices: { price: '1699', regular_price: '1699', currency_minor_unit: 2 },
+    is_in_stock: true,
+    ...overrides,
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('recognises genuine empty search pages', () => {
+    for (const [extract, name] of [
+      [extractRimi, 'rimi-empty.html'],
+      [extractDrinkas, 'drinkas-empty.html'],
+      [extractBalticXl, 'balticxl-empty.html'],
+    ] as const) {
+      const payload = extractionPayload(extract(fixture(name)))
+      expect(payload, name).toMatchObject({ offers: [], extraction: { listings: 0, parsed: 0 } })
+      expect(payload.warning, name).toBeUndefined()
+    }
+  })
+
+  it('treats a page without listings or an empty-results message as a structure failure', () => {
+    const changed = '<html><body><div class="new-search-layout"><article>Aperol</article></div></body></html>'
+    for (const extract of [extractRimi, extractDrinkas, extractBalticXl, extractAmberdrinks]) {
+      expect(() => extractionPayload(extract(changed))).toThrow(expect.objectContaining({ name: 'SourceError', kind: 'structure' }))
+    }
+  })
+
+  it('keeps usable offers and warns when some listings cannot be read', () => {
+    const payload = extractionPayload(
+      extractWoo([woo(), woo({ name: 'Broken', prices: { price: 'abc', regular_price: '', currency_minor_unit: 2 } })], 'anereta'),
+    )
+    expect(payload.offers).toHaveLength(1)
+    expect(payload.warning).toBe('1 of 2 listings could not be read (missing title or price)')
+    expect(payload.extraction).toEqual({ listings: 2, parsed: 1, unreadable: 1, missingAvailability: 0 })
+  })
+
+  it('flags missing stock status instead of silently reporting availability', () => {
+    const noStock: Partial<WooProduct> = woo()
+    delete noStock.is_in_stock
+    const payload = extractionPayload(extractWoo([noStock as WooProduct], 'anereta'))
+    expect(payload.offers[0].inStock).toBe(false)
+    expect(payload.warning).toBe('1 listings had no stock status')
+  })
+
+  it('counts Pricelio items without a usable price as unreadable', () => {
+    const items = json('pricelio.json')
+    const extraction = extractPricelio([...items, { ...items[0], best_price: null }], 'campari')
+    expect(extraction.unreadable).toBe(1)
+  })
+
+  it('does not count Amber Drinks "Starting at" bundles as unreadable', () => {
+    expect(extractAmberdrinks(fixture('amberdrinks.html'))).toMatchObject({ listings: 13, unreadable: 0 })
+  })
+
+  it('classifies malformed and unexpected JSON as format errors', async () => {
+    vi.stubGlobal('fetch', htmlResponse('<html>oops</html>', 200, 'application/json'))
+    await expect(gerimas.search('aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'format' })
+    vi.stubGlobal('fetch', htmlResponse('{"unexpected":true}', 200, 'application/json'))
+    await expect(gerimas.search('aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'format' })
+    vi.stubGlobal('fetch', htmlResponse('{"code":"rest_no_route"}', 200, 'application/json'))
+    await expect(anereta.search('aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'format' })
+  })
+
+  it('classifies bot-protection pages and refused requests as access failures', async () => {
+    vi.stubGlobal('fetch', htmlResponse(fixture('amberdrinks-anubis.html')))
+    await expect(amberdrinks.search('stoli', AbortSignal.timeout(1_000))).rejects.toMatchObject({
+      kind: 'access',
+      message: 'Blocked by bot protection (Anubis human-verification page)',
+    })
+    vi.stubGlobal('fetch', htmlResponse('Forbidden', 403))
+    await expect(rimi.search('aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'access', status: 403, message: 'HTTP 403' })
+    vi.stubGlobal('fetch', htmlResponse('Server error', 502))
+    await expect(balticxl.search('aperol', AbortSignal.timeout(1_000))).rejects.toMatchObject({ kind: 'http', status: 502 })
+  })
+
+  it('records requests and bodies only inside a request log', async () => {
+    vi.stubGlobal('fetch', htmlResponse(fixture('balticxl-empty.html')))
+    const records: RequestRecord[] = []
+    await withRequestLog(records, () => balticxl.search('qzxwvjkq', AbortSignal.timeout(1_000)))
+    expect(records).toEqual([expect.objectContaining({ via: 'direct', status: 200, body: expect.stringContaining('nerasta') })])
+  })
+
+  it('recognises Cloudflare challenges but not ordinary pages', () => {
+    expect(detectBlockedPage('<html><head><title>Just a moment...</title></head></html>')).toBe('Cloudflare challenge page')
+    expect(detectBlockedPage(fixture('rimi.html'))).toBeNull()
   })
 })

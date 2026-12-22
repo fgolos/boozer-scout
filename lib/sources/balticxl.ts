@@ -1,10 +1,10 @@
 import * as cheerio from 'cheerio'
 import type { Cheerio } from 'cheerio'
 import type { AnyNode } from 'domhandler'
-import { parseAbv, parseSize } from '../normalize'
+import { normalizeText, parseAbv, parseSize } from '../normalize'
 import { getStore } from '../stores'
 import type { Offer } from '../types'
-import { absoluteUrl, fetchText, type SourceAdapter } from './http'
+import { absoluteUrl, extractionPayload, fetchText, type SourceAdapter } from './http'
 
 const BASE = 'https://www.balticxl.lt'
 
@@ -22,15 +22,24 @@ function readSupPrice(el: Cheerio<AnyNode>): number | null {
 }
 
 export function parseBalticXl(html: string): Offer[] {
+  return extractBalticXl(html).offers
+}
+
+export function extractBalticXl(html: string) {
   const $ = cheerio.load(html)
   const store = getStore('balticxl')
   const offers: Offer[] = []
-  $('.product-item[data-pid]').each((_, el) => {
+  const cards = $('.product-item[data-pid]')
+  let unreadable = 0
+  cards.each((_, el) => {
     const card = $(el)
     const link = card.find('a.item-title').first()
     const title = (link.attr('title') ?? link.text()).trim()
     const price = readSupPrice(card.find('strong.price').first())
-    if (!title || price == null || price <= 0) return
+    if (!title || price == null || price <= 0) {
+      unreadable++
+      return
+    }
     const oldPrice = readSupPrice(card.find('[class*="old"]').first())
     const size = parseSize(title)
     const onlineOffer: Offer = {
@@ -52,7 +61,11 @@ export function parseBalticXl(html: string): Offer[] {
     }
     offers.push(onlineOffer)
   })
-  return offers
+  // "Pagal Jūsų paieškos frazę prekių nerasta" is shown in a warning message when nothing matches.
+  const emptyMarker = $('.message.warning')
+    .toArray()
+    .some((el) => normalizeText($(el).text()).includes('nerasta'))
+  return { offers, listings: cards.length, unreadable, emptyMarker }
 }
 
 export const balticxl: SourceAdapter = {
@@ -60,6 +73,6 @@ export const balticxl: SourceAdapter = {
   name: getStore('balticxl').name,
   cacheVersion: 3,
   async search(query, signal) {
-    return parseBalticXl(await fetchText(getStore('balticxl').searchUrl!(query), signal))
+    return extractionPayload(extractBalticXl(await fetchText(getStore('balticxl').searchUrl!(query), signal)))
   },
 }

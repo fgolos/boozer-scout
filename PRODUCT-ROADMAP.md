@@ -4,10 +4,10 @@
 
 Standalone feature development ends with the transition to [Boozer #45](https://github.com/fgolos/boozer/issues/45). Keep Scout usable until the replacement passes acceptance. GitHub issues track execution.
 
-1. **Next — [#19 · Manual source health checks](https://github.com/fgolos/boozer-scout/issues/19).** Establish owner-approved controls and local diagnostics for existing sources. No scheduled checks.
-2. **[#18 · Vynomeka](https://github.com/fgolos/boozer-scout/issues/18).** Resolve feasibility and extend the same checks if feasible. Keep current Search and Basket acceptance through this step.
-3. **[#20 · Retire Basket and prepare search](https://github.com/fgolos/boozer-scout/issues/20).** Remove Basket separately, preserve fulfilment data and verify the search-only baseline.
-4. **[Boozer #45 · Integration](https://github.com/fgolos/boozer/issues/45).** Port the engine, adapters and checks to the existing Boozer project. Compare controls and verify cloud access, DEV and approved Production cutover before retiring Scout.
+1. **Done — [#19 · Manual source health checks](https://github.com/fgolos/boozer-scout/issues/19)** ([PR #22](https://github.com/fgolos/boozer-scout/pull/22)). Establish owner-approved controls and local diagnostics for existing sources. No scheduled checks.
+2. **Done — [#18 · Vynomeka](https://github.com/fgolos/boozer-scout/issues/18)** ([PR #25](https://github.com/fgolos/boozer-scout/pull/25)). Resolve feasibility and extend the same checks if feasible. Keep current Search and Basket acceptance through this step.
+3. **[#20 · Retire Basket and prepare search](https://github.com/fgolos/boozer-scout/issues/20).** Remove Basket separately, preserve fulfilment data and verify the search-only baseline. Basket removed; fulfilment rules kept in `lib/fulfilment.ts`; migration facts and the post-change live baseline are in [BOOZER-MIGRATION.md](./BOOZER-MIGRATION.md).
+4. **Next — [Boozer #45 · Integration](https://github.com/fgolos/boozer/issues/45).** Port the engine, adapters and checks to the existing Boozer project. Compare controls and verify cloud access, DEV and approved Production cutover before retiring Scout.
 
 One engine will serve a minimal direct mobile search page and Boozer MCP. ChatGPT plans purchases on demand using wishlist, history, budget and preferences. Keep store rules, price comparisons and source diagnostics. Drop the saved basket and optimizer. No standalone Scout MCP, scheduled monitoring or alerts.
 
@@ -358,8 +358,8 @@ The old README roadmap also contained partly or already delivered work:
 
 | Legacy entry | Reconciliation |
 | --- | --- |
-| Basket quantities | Already available at baseline; not new work. See [BasketApp](./components/BasketApp.tsx) and [basket tests](./tests/basket.test.ts). Search quantity comparison remains PD-18. |
-| Override a basket item's store | Retailer constraints already exist at baseline in [BasketApp](./components/BasketApp.tsx). Exact-listing intent remains PD-02; avoiding all recomputation is not adopted as a requirement. |
+| Basket quantities | Already available at baseline; not new work. See [BasketApp](https://github.com/fgolos/boozer-scout/blob/203850d8273832038f7d9acadaf91d9714aec4f5/components/BasketApp.tsx) and [basket tests](https://github.com/fgolos/boozer-scout/blob/203850d8273832038f7d9acadaf91d9714aec4f5/tests/basket.test.ts) (removed in #20). Search quantity comparison remains PD-18. |
+| Override a basket item's store | Retailer constraints already exist at baseline in [BasketApp](https://github.com/fgolos/boozer-scout/blob/203850d8273832038f7d9acadaf91d9714aec4f5/components/BasketApp.tsx). Exact-listing intent remains PD-02; avoiding all recomputation is not adopted as a requirement. |
 | Available-today plan | Retained for feasibility/design in PD-23, with availability caveats. |
 | More sources | Retained as PD-25. |
 | Deploy to Vercel with a shared cache | Deployment is documented in [README](./README.md#deployment) with [Vercel configuration](./vercel.json); shared caching remains PD-26, not complete. |
@@ -378,3 +378,4 @@ chats do not depend on conversation history or duplicated status records.
 | 2026-11-06 | Dashboard setup | Project #1 configured with seven statuses and all six Phase 1 issues; repository link confirmed by the user. | Project fields and all six New item statuses verified through GitHub CLI. |
 | 2026-11-06 | PD-02 design update | Result-card Add creates a flexible query with the clicked retailer and known size preselected as editable preferences; existing exact selections migrate to those preferences. | User decision and implementation outcome recorded in issue #5. |
 | 2026-12-22 | Transition to Boozer | Owner selected #19 → #18 → #20 → fgolos/boozer#45. | Keep direct search and on-demand MCP access. Retire Basket before migration. |
+| 2026-12-22 | #20 Basket retirement | Removed the `/basket` optimiser, saved list, result-card add actions and navigation; `/basket` redirects to search. Saved `boozer-scout:basket` data is left untouched and unused. Order-level fee, minimum, threshold and pickup rules moved unchanged to `lib/fulfilment.ts`. Fixed the SearchBox delayed-close race behind the intermittent test failure. | Offline tests 344 → 275 (Basket-only tests removed); live smoke PASS 36/36 before and after with identical matches. Migration facts in [BOOZER-MIGRATION.md](./BOOZER-MIGRATION.md). Boozer #45 remains open. |

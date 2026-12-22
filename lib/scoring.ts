@@ -1,3 +1,4 @@
+import { ESTIMATED_DELIVERY_FEE, pickupIn, shippingFor, type Fulfilment } from './fulfilment'
 import type { MatchResult, ParsedQuery } from './match'
 import { matchOffer, parseQuery } from './match'
 import { normalizeText } from './normalize'
@@ -7,7 +8,6 @@ import type { Offer, PickupLocation } from './types'
 export type SortMode = 'perL' | 'total'
 
 const FULL_SIZE_L = 0.5
-export const ESTIMATED_DELIVERY_FEE = 4.99
 
 export type RankOptions = {
   includeShipping: boolean
@@ -26,8 +26,6 @@ export const DEFAULT_RANK_OPTIONS: RankOptions = {
   sort: 'perL',
   city: DEFAULT_CITY,
 }
-
-export type Fulfilment = 'delivery' | 'pickup' | 'store'
 
 export type RankedOffer = Offer & {
   key: string
@@ -58,24 +56,6 @@ export type RankedResults = {
   lowestTotal: RankedOffer | null
   sizes: number[]
   perLRange: { min: number; max: number } | null
-}
-
-export function shippingFor(offer: Offer): number | null {
-  if (offer.channel === 'offline') return 0
-  const { deliveryFee, freeOver, smallBasket } = getStore(offer.storeId).shipping
-  if (freeOver != null && offer.price >= freeOver) return 0
-  if (deliveryFee == null) return null
-  const small = smallBasket && offer.price < smallBasket.under ? smallBasket.fee : 0
-  return round2(deliveryFee + small)
-}
-
-const cityKey = (s: string) =>
-  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
-
-export function pickupIn(storeId: string, city: string | null): PickupLocation | null {
-  const pickup = getStore(storeId).shipping.pickup
-  if (!pickup || !city) return null
-  return pickup.locations.find((l) => cityKey(l.city) === cityKey(city)) ?? null
 }
 
 export function enrichOffer(offer: Offer, match: MatchResult, opts: RankOptions = DEFAULT_RANK_OPTIONS): RankedOffer {
@@ -120,7 +100,6 @@ export function enrichOffer(offer: Offer, match: MatchResult, opts: RankOptions 
     belowMinOrder: online && minOrder != null && offer.price < minOrder ? minOrder : null,
   }
 }
-const round2 = (n: number) => Math.round(n * 100) / 100
 
 export function sortValue(o: RankedOffer, opts: RankOptions): number | null {
   if (opts.sort === 'total') return opts.includeShipping ? o.effectiveTotal : o.price

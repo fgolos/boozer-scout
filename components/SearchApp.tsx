@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import EmptyState from '@/components/EmptyState'
 import ErrorAlert from '@/components/ErrorAlert'
@@ -14,14 +13,11 @@ import { recordBest, recordSearch, removeEntry, togglePin } from '@/lib/history'
 import { dismiss, dismissedId, restore } from '@/lib/dismissed'
 import { hideKeyword, keywordId, matchesHiddenKeyword, unhideKeyword } from '@/lib/hiddenKeywords'
 import { parseQuery } from '@/lib/match'
-import { basketSizeConstraints, basketVolumes, setBasketItem, type BasketItemConstraints } from '@/lib/basketList'
-import { formatVolume } from '@/lib/normalize'
 import { normalizeText } from '@/lib/normalize'
 import { combinePurchaseOptionCards, DEFAULT_RANK_OPTIONS, rankOffers, type RankOptions } from '@/lib/scoring'
 import { useDismissed } from '@/lib/useDismissed'
 import { useHiddenKeywords } from '@/lib/useHiddenKeywords'
 import { useHistory } from '@/lib/useHistory'
-import { useBasketList } from '@/lib/useBasketList'
 import { usePrefs } from '@/lib/usePrefs'
 import { useSearchStream } from '@/lib/useSearchStream'
 
@@ -34,8 +30,6 @@ export default function SearchApp() {
   const query = params.get('q')?.trim() ?? ''
 
   const [history, updateHistory] = useHistory()
-  const [, updateBasket] = useBasketList()
-  const [basketNotice, setBasketNotice] = useState<{ query: string; message: string } | null>(null)
   const [nonce, setNonce] = useState(0)
   const [viewOptions, setViewOptions] = useState<RankOptions>(DEFAULT_RANK_OPTIONS)
   const [prefs, updatePrefs] = usePrefs()
@@ -156,32 +150,6 @@ export default function SearchApp() {
     window.setTimeout(() => setUndo((cur) => (cur?.id === id ? null : cur)), 5000)
   }
 
-  const handleAddToBasket = (offer?: (typeof ranked.exact)[number]) => {
-    const constraints: BasketItemConstraints = offer
-      ? offer.volumeL == null
-        ? { storeId: offer.storeId }
-        : { storeId: offer.storeId, volumeL: offer.volumeL }
-      : basketSizeConstraints(options.sizeFilter)
-    const change: { value: 'added' | 'unchanged' | 'updated' } = { value: 'unchanged' }
-    updateBasket((list) => {
-      const result = setBasketItem(list, query, constraints)
-      change.value = result.change
-      return result.items
-    })
-    const sizes = basketVolumes(constraints ?? {})
-    const constraintLabel = `${offer ? `${offer.storeName} only` : 'any store'} · ${sizes.length
-      ? sizes.map((size) => formatVolume(size)).join(' / ')
-      : 'any size'}`
-    setBasketNotice({
-      query,
-      message: change.value === 'added'
-        ? `Added ${query} to basket · ${constraintLabel}`
-        : change.value === 'updated'
-          ? `Updated ${query} in basket · ${constraintLabel}`
-          : `${query} is already in basket · ${constraintLabel}`,
-    })
-  }
-
   const runSearch = (q: string) => {
     setOptions((o) => ({ ...o, sizeFilter: [] }))
     setShowAll(false)
@@ -234,17 +202,6 @@ export default function SearchApp() {
               matchedCounts={matchedCounts}
             />
             {state.error && <ErrorAlert message={state.error} />}
-            {basketNotice?.query === query && (
-              <div role="status" className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-                <span>{basketNotice.message}</span>
-                <Link
-                  href="/basket"
-                  className="shrink-0 font-semibold text-emerald-800 underline hover:text-emerald-900"
-                >
-                  View basket
-                </Link>
-              </div>
-            )}
 
             {ranked.exact.length === 0 && loading && (
               <div className="space-y-3" aria-label="Loading">
@@ -258,12 +215,10 @@ export default function SearchApp() {
             {ranked.exact.length > 0 && (
               <section className="space-y-2">
                 <ResultsToolbar
-                  query={query}
                   count={cards.length}
                   sizes={ranked.sizes}
                   options={options}
                   onChange={setOptions}
-                  onAddToBasket={() => handleAddToBasket()}
                 />
                 {visible.map(({ offer: o, onlineOption }, i) => (
                   <OfferCard
@@ -277,7 +232,6 @@ export default function SearchApp() {
                     onDismiss={(offer) => handleDismiss(offer, onlineOption)}
                     onHideWord={handleHideWord}
                     getHideWordCount={getHideWordCount}
-                    onAddToBasket={(offer) => handleAddToBasket(offer)}
                   />
                 ))}
                 {!showAll && cards.length > PAGE && (

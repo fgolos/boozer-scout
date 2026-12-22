@@ -21,7 +21,7 @@ export default function Settings() {
       <div className="w-60 space-y-2">
         <p className="font-semibold text-gray-700">My city</p>
         <CitySelect options={{ ...DEFAULT_RANK_OPTIONS, city: prefs.city }} onChange={(options) => updatePrefs({ city: options.city })} />
-        <p className="text-xs text-gray-500">Used for local pickup and delivery comparisons in search and basket.</p>
+        <p className="text-xs text-gray-500">Used for local pickup and delivery comparisons in search.</p>
       </div>
     </Dropdown>
   )

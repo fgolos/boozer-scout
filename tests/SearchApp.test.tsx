@@ -1,10 +1,10 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import PageHeader from '@/components/PageHeader'
 import SearchApp from '@/components/SearchApp'
 import Settings from '@/components/Settings'
 import { dismiss, DISMISSED_KEY } from '@/lib/dismissed'
 import { hideKeyword, HIDDEN_KEYWORDS_KEY } from '@/lib/hiddenKeywords'
-import { BASKET_KEY } from '@/lib/basketList'
 import { HISTORY_KEY, recordSearch, togglePin } from '@/lib/history'
 import type { Offer } from '@/lib/types'
 import { useSearchStream, type SourceState } from '@/lib/useSearchStream'
@@ -59,7 +59,8 @@ function seedHidden(query = 'Campari') {
 
 function renderSearch() {
   const result = render(<><Settings /><SearchApp /></>)
-  act(() => window.dispatchEvent(new StorageEvent('storage', { key: BASKET_KEY })))
+  // Storage hooks cache module-level snapshots; a key-less storage event makes them re-read this test's data.
+  act(() => window.dispatchEvent(new StorageEvent('storage')))
   return result
 }
 
@@ -71,7 +72,21 @@ beforeEach(() => {
 
 afterEach(cleanup)
 
-describe('Adding search results to the basket', () => {
+describe('Purchase channels', () => {
+  it('offers search only and leaves saved data from the retired basket untouched', async () => {
+    const savedBasket = JSON.stringify([{ id: 'kept', query: 'Campari', quantity: 2 }])
+    window.localStorage.setItem('boozer-scout:basket', savedBasket)
+    render(<PageHeader />)
+    renderSearch()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Hide this result' })[0])
+
+    expect(screen.getByRole('link', { name: 'Stores' })).toBeTruthy()
+    expect(screen.queryAllByRole('link').filter((link) => link.getAttribute('href') === '/basket')).toEqual([])
+    expect(screen.queryByText(/basket/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /basket/i })).toBeNull()
+    expect(window.localStorage.getItem('boozer-scout:basket')).toBe(savedBasket)
+  })
+
   it('labels PROMO shelf-price estimates and retains SmartAkcija provenance', () => {
     const observedAt = '2026-12-18T03:00:00.000Z'
     stream([
@@ -193,192 +208,6 @@ describe('Adding search results to the basket', () => {
 
     expect(screen.getByText('shelf-price estimate')).toBeTruthy()
   })
-
-  it('adds the search query unrestricted so the basket can compare stores and sizes', async () => {
-    renderSearch()
-
-    const addButton = screen.getByRole('button', { name: 'Add “Campari” to basket' })
-    expect(addButton.textContent).toBe('Add to basket')
-    expect(screen.queryByText('Compare matching products across stores')).toBeNull()
-    expect(screen.getAllByRole('button', { name: /^Add Campari/ })).toHaveLength(2)
-    const exactAddButton = screen.getByRole('button', { name: 'Add Campari Bitter 1L from Drinkas to basket' })
-    expect(exactAddButton.querySelector('svg')).toBeTruthy()
-    await userEvent.click(addButton)
-
-    const items = JSON.parse(window.localStorage.getItem(BASKET_KEY)!)
-    expect(items).toHaveLength(1)
-    expect(items[0].query).toBe('Campari')
-    expect(items[0]).not.toHaveProperty('volumeL')
-    expect(items[0]).not.toHaveProperty('storeId')
-    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · any store · any size')
-    expect(screen.getByRole('status').textContent).not.toContain('size.')
-    expect(screen.getByRole('link', { name: 'View basket' }).getAttribute('href')).toBe('/basket')
-  })
-
-  it('adds a flexible item with the result size and retailer preselected', async () => {
-    renderSearch()
-
-    const addExact = screen.getByRole('button', { name: 'Add Campari Bitter 1L from Drinkas to basket' })
-    await userEvent.click(addExact)
-
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      { id: expect.any(String), query: 'Campari', storeId: 'drinkas', volumeL: 1 },
-    ])
-    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · Drinkas only · 1 L')
-
-    await userEvent.click(addExact)
-    expect(screen.getByRole('status').textContent).toContain('Campari is already in basket · Drinkas only · 1 L')
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toHaveLength(1)
-  })
-
-  it('adds the single selected size without restricting the store', async () => {
-    renderSearch()
-    await userEvent.click(within(screen.getByRole('group', { name: 'Size' })).getByRole('button', { name: '1 L' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Add “Campari” to basket' }))
-
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      { id: expect.any(String), query: 'Campari', volumeL: 1 },
-    ])
-    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · any store · 1 L')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add “Campari” to basket' }))
-    expect(screen.getByRole('status').textContent).toContain('Campari is already in basket · any store · 1 L')
-  })
-
-  it('adds any size after returning to Any size', async () => {
-    renderSearch()
-    const sizes = within(screen.getByRole('group', { name: 'Size' }))
-    await userEvent.click(sizes.getByRole('button', { name: '1 L' }))
-    await userEvent.click(sizes.getByRole('button', { name: 'Any size' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Add “Campari” to basket' }))
-
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      { id: expect.any(String), query: 'Campari' },
-    ])
-    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · any store · any size')
-  })
-
-  it('keeps multiple selected sizes at any store and reports repeated additions', async () => {
-    stream([bottle, spritz, { ...bottle, volumeL: 0.7, title: 'Campari 700ml' }])
-    renderSearch()
-    const sizes = within(screen.getByRole('group', { name: 'Size' }))
-    await userEvent.click(sizes.getByRole('button', { name: '1 L' }))
-    await userEvent.click(sizes.getByRole('button', { name: '700 ml' }))
-    const add = screen.getByRole('button', { name: 'Add “Campari” to basket' })
-    await userEvent.click(add)
-
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      { id: expect.any(String), query: 'Campari', volumeLs: [0.7, 1] },
-    ])
-    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · any store · 700 ml / 1 L')
-    await userEvent.click(add)
-    expect(screen.getByRole('status').textContent).toContain('Campari is already in basket · any store · 700 ml / 1 L')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add Campari Bitter 1L from Drinkas to basket' }))
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      {
-        id: expect.any(String),
-        query: 'Campari',
-        storeId: 'drinkas',
-        volumeL: 1,
-      },
-    ])
-    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · Drinkas only · 1 L')
-
-    await userEvent.click(add)
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)[0]).toMatchObject({ volumeLs: [0.7, 1] })
-    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · any store · 700 ml / 1 L')
-  })
-
-  it('updates a retailer-locked item to the selected size at any store, keeping quantity', async () => {
-    window.localStorage.setItem(BASKET_KEY, JSON.stringify([
-      { id: 'existing', query: 'Campari', storeId: 'drinkas', volumeL: 0.7, quantity: 2 },
-    ]))
-    renderSearch()
-    await userEvent.click(within(screen.getByRole('group', { name: 'Size' })).getByRole('button', { name: '1 L' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Add “Campari” to basket' }))
-
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      { id: 'existing', query: 'Campari', volumeL: 1, quantity: 2 },
-    ])
-    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · any store · 1 L')
-  })
-
-  it('reports an unchanged unrestricted item consistently', async () => {
-    window.localStorage.setItem(BASKET_KEY, JSON.stringify([{ id: 'existing', query: 'Campari' }]))
-    renderSearch()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add “Campari” to basket' }))
-
-    expect(screen.getByRole('status').textContent).toContain('Campari is already in basket · any store · any size')
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([{ id: 'existing', query: 'Campari' }])
-  })
-
-  it('clears existing store and size constraints when adding the query unrestricted', async () => {
-    window.localStorage.setItem(BASKET_KEY, JSON.stringify([
-      { id: 'existing', query: 'Campari', storeId: 'drinkas', volumeL: 1, quantity: 2 },
-    ]))
-    renderSearch()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add “Campari” to basket' }))
-
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      { id: 'existing', query: 'Campari', quantity: 2 },
-    ])
-    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · any store · any size')
-  })
-
-  it('migrates saved exact selections to editable preferences', async () => {
-    window.localStorage.setItem(BASKET_KEY, JSON.stringify([
-      {
-        id: 'existing',
-        query: 'Campari',
-        selection: {
-          mode: 'exact',
-          identity: { title: 'Campari Bitter 700ml', volumeL: 0.7, packCount: 1, abv: 25 },
-          origin: { storeId: 'drinkas', sourceId: 'drinkas' },
-        },
-        quantity: 2,
-      },
-    ]))
-    renderSearch()
-
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      { id: 'existing', query: 'Campari', storeId: 'drinkas', volumeL: 0.7, quantity: 2 },
-    ])
-  })
-
-  it('replaces existing constraints when adding from a different result', async () => {
-    window.localStorage.setItem(BASKET_KEY, JSON.stringify([
-      { id: 'existing', query: 'Campari', storeId: 'gerimas', volumeL: 0.7, quantity: 2 },
-    ]))
-    renderSearch()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add Campari Bitter 1L from Drinkas to basket' }))
-
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      {
-        id: 'existing',
-        query: 'Campari',
-        storeId: 'drinkas',
-        volumeL: 1,
-        quantity: 2,
-      },
-    ])
-    expect(screen.getByRole('status').textContent).toContain('Updated Campari in basket · Drinkas only · 1 L')
-  })
-
-  it('preselects the retailer but leaves size unrestricted when the result volume is unknown', async () => {
-    stream([{ ...bottle, title: 'Campari Bitter', volumeL: null }])
-    renderSearch()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add Campari Bitter from Drinkas to basket' }))
-
-    expect(JSON.parse(window.localStorage.getItem(BASKET_KEY)!)).toEqual([
-      { id: expect.any(String), query: 'Campari', storeId: 'drinkas' },
-    ])
-    expect(screen.getByRole('status').textContent).toContain('Added Campari to basket · Drinkas only · any size')
-  })
 })
 
 describe('Product identity', () => {
@@ -414,11 +243,11 @@ describe('Product identity', () => {
     const missingAttributesCard = cards.find((card) => card.textContent?.includes(longTitle))
     const originalTitle = originalCard?.querySelector('div.break-words.text-sm.font-medium.text-gray-900')
     const originalHeader = originalCard?.querySelector('.flex.items-center.justify-between')
-    const originalAddButton = originalCard?.querySelector('button[aria-label^="Add Campari Original Bitter"]')
+    const originalHideButton = originalCard?.querySelector('button[aria-label="Hide this result"]')
     expect(originalCard?.textContent).toContain('/1 L · 25% ABV')
     expect(originalCard?.querySelector('.sr-only')?.textContent).toBe(' ABV')
     expect(flavouredCard?.textContent).toContain('/4×250 ml · 12.5% ABV')
-    expect(originalHeader?.contains(originalAddButton ?? null)).toBe(true)
+    expect(originalHeader?.contains(originalHideButton ?? null)).toBe(true)
     expect(originalHeader?.contains(originalTitle ?? null)).toBe(false)
     expect(originalCard?.querySelector('.line-clamp-2')).toBeNull()
     expect(missingAttributesCard?.textContent).toContain('4-pack')

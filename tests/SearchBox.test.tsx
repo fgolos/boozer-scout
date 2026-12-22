@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SearchBox from '@/components/SearchBox'
 import type { HistoryEntry } from '@/lib/history'
@@ -30,6 +30,49 @@ describe('SearchBox', () => {
     expect(screen.getByRole('option', { name: /Koskenkorva Vodka/ })).toBeTruthy()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  // Driven synchronously (DOM focus/blur and change events) so the fake clock alone decides when
+  // the delayed close runs; user-event's internal waits do not advance Vitest's fake timers.
+  describe('delayed close on blur', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    const recent = [
+      { ...history[0], query: 'Koskenkorva' },
+      { ...history[1], query: 'Koskenkorva Vodka' },
+    ]
+
+    it('does not let an earlier blur close suggestions reopened after refocusing', () => {
+      render(<SearchBox initialValue="Koskenkorva" history={recent} busy={false} onSearch={() => {}} />)
+      const input = screen.getByRole('combobox') as HTMLInputElement
+
+      act(() => input.blur())
+      act(() => input.focus())
+      fireEvent.change(input, { target: { value: 'Koskenkorv' } })
+      expect(screen.getByRole('option', { name: /Koskenkorva Vodka/ })).toBeTruthy()
+
+      act(() => vi.advanceTimersByTime(1_000))
+      expect(screen.getByRole('option', { name: /Koskenkorva Vodka/ })).toBeTruthy()
+    })
+
+    it('closes suggestions after a genuine blur and leaves no pending timer after unmount', () => {
+      const { unmount } = render(<SearchBox initialValue="" history={recent} busy={false} onSearch={() => {}} />)
+      const input = screen.getByRole('combobox') as HTMLInputElement
+      fireEvent.change(input, { target: { value: 'kos' } })
+      expect(screen.getByRole('listbox')).toBeTruthy()
+
+      act(() => input.blur())
+      act(() => vi.advanceTimersByTime(1_000))
+      expect(screen.queryByRole('listbox')).toBeNull()
+
+      act(() => input.focus())
+      act(() => input.blur())
+      unmount()
+      // jsdom queues zero-delay selection timers on focus/blur; only a leaked close timer would remain.
+      act(() => vi.advanceTimersByTime(0))
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 
   it('opens suggestions with ArrowDown and keeps them closed after submitting and refocusing', async () => {

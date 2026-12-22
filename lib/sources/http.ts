@@ -146,16 +146,22 @@ function getProxyAgent(): SocksProxyAgent | null {
 }
 
 /** Node's `https` + a SOCKS5 agent; `fetch` (undici) doesn't support SOCKS dispatchers directly. */
-function fetchViaProxyAgent(url: string, signal: AbortSignal, agent: SocksProxyAgent, accept: string): Promise<string> {
+function fetchViaProxyAgent(
+  url: string,
+  signal: AbortSignal,
+  agent: SocksProxyAgent,
+  accept: string,
+  userAgent: string,
+): Promise<string> {
   const started = Date.now()
   return new Promise<string>((resolve, reject) => {
     const req = https.request(
       url,
-      { agent, headers: { 'user-agent': UA, accept, 'accept-language': 'lt,en;q=0.8', 'accept-encoding': 'identity' } },
+      { agent, headers: { 'user-agent': userAgent, accept, 'accept-language': 'lt,en;q=0.8', 'accept-encoding': 'identity' } },
       (res) => {
         if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           res.resume()
-          fetchViaProxyAgent(new URL(res.headers.location, url).toString(), signal, agent, accept).then(resolve, reject)
+          fetchViaProxyAgent(new URL(res.headers.location, url).toString(), signal, agent, accept, userAgent).then(resolve, reject)
           return
         }
         const chunks: Buffer[] = []
@@ -191,14 +197,14 @@ function fetchViaProxyAgent(url: string, signal: AbortSignal, agent: SocksProxyA
   })
 }
 
-async function directFetch(url: string, signal: AbortSignal, accept: string): Promise<string> {
+async function directFetch(url: string, signal: AbortSignal, accept: string, userAgent: string): Promise<string> {
   const started = Date.now()
   let res: Response
   let body: string
   try {
     res = await fetch(url, {
       signal,
-      headers: { 'user-agent': UA, accept, 'accept-language': 'lt,en;q=0.8' },
+      headers: { 'user-agent': userAgent, accept, 'accept-language': 'lt,en;q=0.8' },
       redirect: 'follow',
       cache: 'no-store',
     })
@@ -221,7 +227,7 @@ async function directFetch(url: string, signal: AbortSignal, accept: string): Pr
   return body
 }
 
-export type FetchOpts = { viaProxy?: boolean; onFallback?: (proxyErr: Error) => void }
+export type FetchOpts = { viaProxy?: boolean; onFallback?: (proxyErr: Error) => void; userAgent?: string }
 
 export async function fetchText(
   url: string,
@@ -229,15 +235,16 @@ export async function fetchText(
   accept = 'text/html,application/json',
   opts: FetchOpts = {},
 ): Promise<string> {
+  const userAgent = opts.userAgent ?? UA
   const agent = opts.viaProxy ? getProxyAgent() : null
-  if (!agent) return directFetch(url, signal, accept)
+  if (!agent) return directFetch(url, signal, accept, userAgent)
   try {
-    return await fetchViaProxyAgent(url, signal, agent, accept)
+    return await fetchViaProxyAgent(url, signal, agent, accept, userAgent)
   } catch (proxyErr) {
     // Some networks (e.g. corporate firewalls) block the proxy protocol itself while still
     // allowing plain HTTPS browsing, so a direct fetch may succeed even when the proxy can't connect.
     try {
-      const text = await directFetch(url, signal, accept)
+      const text = await directFetch(url, signal, accept, userAgent)
       const err = proxyErr instanceof Error ? proxyErr : new Error(String(proxyErr))
       // A broken proxy (e.g. expired NordVPN credentials) is otherwise invisible once the
       // fallback saves the request, so log it and let the caller surface a UI warning too.

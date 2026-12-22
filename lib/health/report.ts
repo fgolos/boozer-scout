@@ -9,10 +9,27 @@ const MAX_EXCERPTS_PER_QUERY = 3
 
 export const reproduceCommand = (sourceId: string) => `npm run smoke -- --source ${sourceId}`
 
-const fmtOffer = (o: OfferSnapshot) =>
-  `${o.title} | ${o.volume} | €${o.price.toFixed(2)} | ${o.inStock ? 'in stock' : 'out of stock'} | ${o.storeName}` +
-  `${o.served ? '' : ' | not served by Scout'}${o.rejectionReasons?.length ? ` (${o.rejectionReasons.join(', ')})` : ''}` +
-  ` | ${o.url ? sanitizeUrl(o.url) : 'no link'}`
+/** Offer snapshots carry retailer-supplied text and links; redact them before they reach any artifact. */
+export function sanitizeOffer(o: OfferSnapshot): OfferSnapshot {
+  return {
+    ...o,
+    title: sanitizeText(o.title),
+    storeName: sanitizeText(o.storeName),
+    volume: sanitizeText(o.volume),
+    url: o.url ? sanitizeUrl(o.url) : null,
+    ...(o.identity ? { identity: sanitizeText(o.identity) } : {}),
+    ...(o.rejectionReasons ? { rejectionReasons: o.rejectionReasons.map(sanitizeText) } : {}),
+  }
+}
+
+const fmtOffer = (offer: OfferSnapshot) => {
+  const o = sanitizeOffer(offer)
+  return (
+    `${o.title} | ${o.volume} | €${o.price.toFixed(2)} | ${o.inStock ? 'in stock' : 'out of stock'} | ${o.storeName}` +
+    `${o.served ? '' : ' | not served by Scout'}${o.rejectionReasons?.length ? ` (${o.rejectionReasons.join(', ')})` : ''}` +
+    ` | ${o.url ?? 'no link'}`
+  )
+}
 
 const actualSummary = (e: ControlEvaluation) => {
   if (e.matched) return fmtOffer(e.matched)
@@ -42,9 +59,9 @@ function controlJson({ control, evaluation, query }: ControlReport, excerpts: st
     outcome: evaluation.outcome,
     reasons: evaluation.reasons.map(sanitizeText),
     notes: evaluation.notes.map(sanitizeText),
-    matched: evaluation.matched ?? null,
-    probable: evaluation.probable,
-    similar: evaluation.similar,
+    matched: evaluation.matched ? sanitizeOffer(evaluation.matched) : null,
+    probable: evaluation.probable.map(sanitizeOffer),
+    similar: evaluation.similar.map(sanitizeOffer),
     resultCount: evaluation.resultCount,
     servedCount: evaluation.servedCount,
     extraction: evaluation.extraction ?? null,

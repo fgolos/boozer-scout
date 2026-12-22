@@ -172,15 +172,18 @@ SMOKE_QUERY="lillet blanc" npm run smoke [-- --source rimi]   # ad-hoc search in
 
 - **Controls.** `tests/live/canaries.json` holds three owner-approved control products per registered source
   (query, expected product, volume, reference URL, confirmation date). The check fails as *incomplete coverage* if a
-  source has fewer than three approved controls or a control is malformed, unapproved or for an unknown source.
+  source has fewer than three approved controls or a control is malformed, unapproved, for an unknown source, or points
+  at the same reference product as another control of that source (the same product in different sources is fine).
 - **What it runs.** Each control's query goes through the real production adapter (`source.search`) with fresh,
   uncached requests and the usual proxy settings, at most three sources in parallel and one query at a time per source.
   Reference pages are never fetched directly: a control passes only when the search pipeline itself returns it.
 - **Identity.** A control is identified by its reference: the product URL (scheme, `www.`, case, trailing slash and
   query string ignored), the Rimi product code, the Pricelio product UUID, or the SmartAkcija product page. Name and
   size alone are never enough. A same-name, same-volume listing under a different identity is reported as a
-  *probable* replacement, not a pass. The matched listing must also have the approved volume, a plausible price and a
-  valid link; stock status is checked where the source provides it.
+  *probable* replacement, not a pass. The matched listing's title must also contain every normalised `nameTokens`
+  entry (brand and variant; case, diacritics and punctuation ignored), so a correct link with the wrong product name
+  fails. It must also have the approved volume, a plausible price and a valid link; stock status is checked where the
+  source provides it.
 - **Statuses.**
   - `PASS`: everything was found.
   - `WARNING`: exit code 0. Some controls are missing, out of stock or slow, or the source reported partial
@@ -196,7 +199,7 @@ SMOKE_QUERY="lillet blanc" npm run smoke [-- --source rimi]   # ad-hoc search in
   - `investigation.md`: only when something is not `PASS`. Contains an unverified hypothesis, the reproduction command
     and a ready-to-paste Copilot investigation prompt.
   - `excerpts/`: sanitised response excerpts of at most about 4 KB each, with IPs, e-mails, credentials and tokens
-    redacted.
+    redacted. Offer snapshots (titles, links) in every report file get the same redaction.
 
   Nothing is uploaded and no issue is created automatically.
 

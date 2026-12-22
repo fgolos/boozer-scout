@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import catalogue from './live/canaries.json'
 import { validateCatalogue, type ControlDefinition } from '@/lib/health/catalogue'
-import { classifyError, normalizeProductUrl } from '@/lib/health/evaluate'
+import { classifyError, evaluateControl, normalizeProductUrl } from '@/lib/health/evaluate'
 import { writeHealthReport } from '@/lib/health/report'
 import { exitCodeFor, runHealthCheck, UnknownSourceError, type HealthCheckOptions } from '@/lib/health/run'
 import { responseExcerpt, sanitizeText, sanitizeUrl } from '@/lib/health/sanitize'
@@ -94,6 +94,119 @@ describe('approved control catalogue', () => {
     expect(messages).toContain('balticxl has 1/3 approved controls (incomplete coverage)')
     expect(messages).toContain('pricelio has 2/3 approved controls (incomplete coverage)')
     expect(result.controls).toHaveLength(30)
+  })
+
+  it('rejects a second control for the same reference product within a source', () => {
+    const controls = catalogue.controls.map((c) => ({ ...c }))
+    const aperol = controls.find((c) => c.id === '9.1')!
+    // Same Baltic XL product behind harmless URL differences.
+    controls.find((c) => c.id === '9.3')!.referenceUrl = `${aperol.referenceUrl.replace('https://www.', 'http://')}/?utm_source=x`
+    // Same Pricelio product UUID under a different slug.
+    const pricelio = controls.find((c) => c.id === '1.1')!
+    controls.find((c) => c.id === '1.2')!.referenceUrl = pricelio.referenceUrl.replace(/\/product\//, '/other-slug/product/')
+    const result = validateCatalogue({ ...catalogue, controls }, ids)
+    const messages = result.issues.map((i) => i.message)
+    expect(messages).toContain('Control 9.3 references the same product as control 9.1 in balticxl; it does not count towards coverage')
+    expect(messages).toContain('Control 1.2 references the same product as control 1.1 in pricelio; it does not count towards coverage')
+    expect(messages).toContain('balticxl has 2/3 approved controls (incomplete coverage)')
+    expect(messages).toContain('pricelio has 2/3 approved controls (incomplete coverage)')
+    expect(result.controls).toHaveLength(31)
+  })
+
+  it('allows the same reference product in different sources', () => {
+    const shared = 'https://www.example.lt/aperol-1l'
+    const controls = ['balticxl', 'drinkas'].flatMap((sourceId) =>
+      ['1', '2', '3'].map((n) => control({ id: `${sourceId}.${n}`, sourceId, referenceUrl: n === '1' ? shared : `https://www.example.lt/${sourceId}-${n}` })),
+    )
+    const result = validateCatalogue({ version: 1, requiredControlsPerSource: 3, controls }, ['balticxl', 'drinkas'])
+    expect(result.issues).toEqual([])
+    expect(result.controls).toHaveLength(6)
+  })
+})
+
+describe('product name validation', () => {
+  const approved = (id: string) => catalogue.controls.find((c) => c.id === id) as ControlDefinition
+  /** A listing that carries the control's exact reference identity for its source. */
+  const identified = (c: ControlDefinition, title: string): HealthCandidate => ({
+    title,
+    url: c.sourceId === 'pricelio' ? 'https://www.barbora.lt/paieska?q=x' : c.sourceId === 'smartakcija' ? 'https://www.iki.lt/produktas' : c.referenceUrl,
+    urlKind: c.sourceId === 'pricelio' ? 'search' : 'product',
+    price: 12.5,
+    volumeL: c.volumeMl / 1000,
+    packCount: 1,
+    inStock: true,
+    storeName: c.sourceId,
+    sourceProductId: c.sourceId === 'pricelio' ? /product\/([0-9a-f-]{36})/.exec(c.referenceUrl)![1] : undefined,
+    provenanceUrl: c.sourceId === 'smartakcija' ? c.referenceUrl : undefined,
+    served: true,
+  })
+  const evaluate = (c: ControlDefinition, title: string) =>
+    evaluateControl(SOURCE_PROFILES[c.sourceId], c, { result: { offers: [], candidates: [identified(c, title)] } })
+
+  it('fails a reference-identity match whose title names a different product', async () => {
+    const report = await balticRun(async (q, s) => (q === 'Aperol' ? [offer({ title: 'Jameson', price: 20 })] : allFound(q, s)))
+    const aperol = report.sources[0].controls[0].evaluation
+    expect(aperol.outcome).toBe('FAIL')
+    expect(aperol.reasons).toEqual(['product name mismatch: reference identity matched but title "Jameson" lacks expected name token(s) "aperol" (expected Aperol 11%)'])
+    expect(report.status).toBe('FAIL')
+
+    const approvedAperol = evaluate(approved('9.1'), 'Jameson')
+    expect(approvedAperol.outcome).toBe('FAIL')
+    expect(approvedAperol.reasons[0]).toContain('product name mismatch')
+  })
+
+  it('fails a reference-identity match for the wrong variant of the right brand', () => {
+    const dry = evaluate(approved('1.3'), 'Vermutas MARTINI BIANCO, 1 l')
+    expect(dry.outcome).toBe('FAIL')
+    expect(dry.reasons[0]).toContain('lacks expected name token(s) "dry"')
+    expect(evaluate(approved('5.3'), 'Degtinė Absolut Vodka Citron').reasons[0]).toContain('"elyx"')
+    expect(evaluate(approved('8.3'), 'TANQUERAY London Dry 0.7L gin').outcome).toBe('FAIL')
+  })
+
+  // Titles returned by the production adapters during the 2026-12-22 live run.
+  const LIVE_TITLES: Record<string, string> = {
+    '1.1': 'Kartaus skonio spiritinis gėrimas APEROL, 0,7 l, 700 ml',
+    '1.2': 'Airiškas viskis JAMESON 40%, 1 l',
+    '1.3': 'Vermutas MARTINI DRY, 1 l, 1 l',
+    '2.1': 'Kartaus sk.spirit.gėr.APEROL, 11 %, 0,7 l',
+    '2.2': 'Viskis JAMESON, 40 %, 0,7 l',
+    '2.3': 'Putojantis saldus vynas MARTINI ASTI, 0,75l',
+    '3.1': 'Aperol Aperitivo 11% Vol. 0,7l',
+    '3.2': 'Jameson Triple Distilled Irish Whiskey 40% Vol. 0,7l',
+    '3.3': 'Campari Bitter 25% Vol. 1l',
+    '4.1': 'APEROL 1L (11%)',
+    '4.2': 'Jameson 0,7L 40%',
+    '4.3': 'MARTINI Bianco 1l (15%)',
+    '5.1': 'Spiritinis gėrimas Aperol 1L',
+    '5.2': 'Likeris Baileys Irish Cream Liqueur',
+    '5.3': 'Degtinė Absolut Vodka ELYX',
+    '6.1': 'APEROL',
+    '6.2': 'BOTTER Prosecco Asolo DOCG',
+    '6.3': 'CONTE CAMILLO Espresso Martini',
+    '7.1': 'APEROL Aperitivo 1,0l',
+    '7.2': 'ABSOLUT Vodka 0,7l',
+    '7.3': 'MARTINI Extra Dry 1,0l',
+    '8.1': 'BAILEYS Original Irish Cream 0.7L liqueur',
+    '8.2': 'SMIRNOFF No. 21 Premium 0.5L vodka',
+    '8.3': 'TANQUERAY No. Ten 0.7L gin',
+    '9.1': 'Aperityvas-Aperol 11% 1L',
+    '9.2': 'Viskis-Jameson 40% 0.7L',
+    '9.3': 'Likeris-Baileys Original Irish Cream 17% 0.7L',
+    '11.1': 'Kartaus skonio spiritinis gėrimas APEROL, 0,7 l, 700 ml',
+    '11.2': 'Gazuotas gėrimas SCHWEPPES TONIC, 1.5 l',
+    '11.3': 'Gazuotas gėrimas SPRITE, 1.5 l',
+  }
+
+  it.each(Object.entries(LIVE_TITLES))('accepts the localized live title for control %s', (id, title) => {
+    const result = evaluate(approved(id), title)
+    expect(result.reasons.filter((r) => r.includes('name mismatch'))).toEqual([])
+    expect(result.outcome).toBe('PASS')
+  })
+
+  it('accepts harmless punctuation, casing and diacritic variations', () => {
+    expect(evaluate(approved('8.3'), 'Džinas „Tanqueray No.TEN“, 47,3 %').outcome).toBe('PASS')
+    expect(evaluate(approved('6.3'), 'Kokteilis Espresso-Martini (Conte Camillo)').outcome).toBe('PASS')
+    expect(evaluate(approved('10.2'), 'Brendis TORRES 10 Gran Reserva 38%').outcome).toBe('PASS')
   })
 })
 
@@ -283,6 +396,32 @@ describe('diagnostic reports', () => {
     const results = JSON.parse(readFileSync(path.join(dir, 'results.json'), 'utf8'))
     expect(results.sources[0]).toMatchObject({ status: 'FAIL', reproduce: 'npm run smoke -- --source balticxl' })
     expect(JSON.stringify(results)).not.toContain('Checking if you')
+  })
+
+  it('sanitises matched, probable and similar offer snapshots in every report file', async () => {
+    const report = await balticRun(async (q, s) => {
+      if (q === 'Aperol') return [offer({ url: 'https://shopuser:shoppass@www.balticxl.lt/aperol?token=test123&utm_source=x' })]
+      if (q === 'Jameson')
+        return [offer({ title: 'Viskis-Jameson 40% 0.7L', url: 'https://www.balticxl.lt/jameson-2?session=sess999&key=k777', volumeL: 0.7 })]
+      if (q === 'Baileys')
+        return [offer({ title: 'Baileys Salted Caramel (help: leak@example.com)', url: 'https://a:b@www.balticxl.lt/baileys-salted?auth=zzz999', volumeL: 1 })]
+      return allFound(q, s)
+    })
+    const [aperol, jameson, baileys] = report.sources[0].controls.map((c) => c.evaluation)
+    expect(aperol.matched).toBeDefined()
+    expect(jameson.probable).toHaveLength(1)
+    expect(baileys.similar).toHaveLength(1)
+
+    const dir = await writeHealthReport(report, mkdtempSync(path.join(os.tmpdir(), 'scout-health-')))
+    const raw = readFileSync(path.join(dir, 'results.json'), 'utf8')
+    const files = [raw, readFileSync(path.join(dir, 'summary.md'), 'utf8'), readFileSync(path.join(dir, 'investigation.md'), 'utf8')]
+    for (const text of files) {
+      for (const secret of ['test123', 'shopuser', 'shoppass', 'sess999', 'k777', 'zzz999', 'a:b@', 'leak@example.com']) expect(text).not.toContain(secret)
+    }
+    const [a, j, b] = JSON.parse(raw).sources[0].controls
+    expect(a.matched.url).toBe('https://www.balticxl.lt/aperol?token=redacted&utm_source=x')
+    expect(j.probable[0].url).toBe('https://www.balticxl.lt/jameson-2?session=redacted&key=redacted')
+    expect(b.similar[0]).toMatchObject({ url: 'https://www.balticxl.lt/baileys-salted?auth=redacted', title: 'Baileys Salted Caramel (help: [email])' })
   })
 
   it('omits the investigation file for a healthy run', async () => {

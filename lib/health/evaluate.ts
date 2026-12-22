@@ -1,7 +1,7 @@
 import { tokenize } from '../match'
 import { formatVolume } from '../normalize'
 import type { ExtractionStats } from '../sources/http'
-import { PRICELIO_ID_RE, RIMI_CODE_RE, type ControlDefinition } from './catalogue'
+import { RIMI_CODE_RE, normalizeProductUrl, pricelioProductId, rimiProductCode, type ControlDefinition } from './catalogue'
 import type { HealthCandidate, ProbeResult, SourceProfile } from './sources'
 
 export type HealthStatus = 'PASS' | 'WARNING' | 'FAIL' | 'INCOMPLETE'
@@ -41,30 +41,14 @@ export type ControlEvaluation = {
 const MIN_PRICE = 0.2
 const MAX_PRICE = 1_000
 
-/** Lower-cased host (without www) + decoded path without trailing slash; scheme, query and hash are ignored. */
-export function normalizeProductUrl(value: string | null | undefined): string | null {
-  if (!value) return null
-  try {
-    const url = new URL(value)
-    const host = url.hostname.toLowerCase().replace(/^www\./, '')
-    let pathname = url.pathname
-    try {
-      pathname = decodeURIComponent(pathname)
-    } catch {
-      // Keep the raw path when it is not valid percent-encoding.
-    }
-    return `${host}${pathname.toLowerCase().replace(/\/+$/, '')}`
-  } catch {
-    return null
-  }
-}
+export { normalizeProductUrl }
 
 export function referenceIdentity(profile: SourceProfile, referenceUrl: string): string | null {
   switch (profile.identity) {
     case 'pricelio-id':
-      return PRICELIO_ID_RE.exec(referenceUrl)?.[1].toLowerCase() ?? null
+      return pricelioProductId(referenceUrl)
     case 'rimi-code':
-      return RIMI_CODE_RE.exec(referenceUrl)?.[1] ?? null
+      return rimiProductCode(referenceUrl)
     default:
       return normalizeProductUrl(referenceUrl)
   }
@@ -120,6 +104,12 @@ function isHttpUrl(value: string | null): boolean {
 function checkCandidate(profile: SourceProfile, control: ControlDefinition, c: HealthCandidate) {
   const fails: string[] = []
   const warns: string[] = []
+  if (!nameMatches(c, control.nameTokens)) {
+    const missing = control.nameTokens.filter((token) => !tokenize(c.title).includes(token))
+    fails.push(
+      `product name mismatch: reference identity matched but title "${c.title}" lacks expected name token(s) ${missing.map((t) => `"${t}"`).join(', ')} (expected ${control.expectedProduct})`,
+    )
+  }
   const expected = formatVolume(control.volumeMl / 1000)
   if (c.volumeL == null) fails.push(`volume not extracted (expected ${expected})`)
   else if (!volumeMatches(c, control.volumeMl)) fails.push(`volume mismatch: expected ${expected}, extracted ${formatVolume(c.volumeL, c.packCount)}`)

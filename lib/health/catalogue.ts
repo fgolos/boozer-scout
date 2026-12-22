@@ -8,7 +8,7 @@ export type ControlDefinition = {
   query: string
   /** Owner-verified product name, for humans and reports. */
   expectedProduct: string
-  /** Normalised name tokens used only to describe near misses; identity always comes from the reference. */
+  /** Normalised tokens every identity-matched title must contain (brand and variant); also used to describe near misses. */
   nameTokens: string[]
   volumeMl: number
   /** Owner-verified product page (Pricelio product UUID page, SmartAkcija product page, or retailer page). */
@@ -39,6 +39,34 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 export const PRICELIO_ID_RE = /\/product\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[/?#]|$)/i
 export const RIMI_CODE_RE = /\/p\/(\d+)(?:[/?#]|$)/
+
+export const pricelioProductId = (url: string) => PRICELIO_ID_RE.exec(url)?.[1].toLowerCase() ?? null
+export const rimiProductCode = (url: string) => RIMI_CODE_RE.exec(url)?.[1] ?? null
+
+/** Lower-cased host (without www) + decoded path without trailing slash; scheme, query and hash are ignored. */
+export function normalizeProductUrl(value: string | null | undefined): string | null {
+  if (!value) return null
+  try {
+    const url = new URL(value)
+    const host = url.hostname.toLowerCase().replace(/^www\./, '')
+    let pathname = url.pathname
+    try {
+      pathname = decodeURIComponent(pathname)
+    } catch {
+      // Keep the raw path when it is not valid percent-encoding.
+    }
+    return `${host}${pathname.toLowerCase().replace(/\/+$/, '')}`
+  } catch {
+    return null
+  }
+}
+
+/** The product a control's reference points at, normalised the same way the health check identifies listings. */
+export function referenceKey(sourceId: string, referenceUrl: string): string | null {
+  if (sourceId === 'pricelio') return pricelioProductId(referenceUrl)
+  if (sourceId === 'rimi') return rimiProductCode(referenceUrl)
+  return normalizeProductUrl(referenceUrl)
+}
 
 function isHttpUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false
@@ -82,6 +110,7 @@ export function validateCatalogue(input: unknown, sourceIds: string[]): Catalogu
   }
   const registered = new Set(sourceIds)
   const seen = new Set<string>()
+  const references = new Map<string, string>()
   const controls: ControlDefinition[] = []
 
   for (const entry of Array.isArray(raw?.controls) ? raw.controls : []) {
@@ -109,6 +138,17 @@ export function validateCatalogue(input: unknown, sourceIds: string[]): Catalogu
       issues.push({ controlId: c.id, sourceId: c.sourceId, message: `Control ${c.id} is ${approval}; it does not count towards coverage` })
       continue
     }
+    const key = `${c.sourceId}\u0000${referenceKey(c.sourceId, c.referenceUrl as string)}`
+    const original = references.get(key)
+    if (original) {
+      issues.push({
+        controlId: c.id,
+        sourceId: c.sourceId,
+        message: `Control ${c.id} references the same product as control ${original} in ${c.sourceId}; it does not count towards coverage`,
+      })
+      continue
+    }
+    references.set(key, c.id)
     controls.push(c as ControlDefinition)
   }
 

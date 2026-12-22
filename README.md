@@ -119,7 +119,10 @@ non-alcoholic items; SmartAkcija adds alcohol offers for Promo and Vynoteka.
 requests work locally and from Vercel. Search returns 32 listings per page, most expensive first (sort and page
 size are session-only), so the adapter reads at most 4 pages (128 listings) and warns when a broad query has more.
 Search lists orderable products only. There is no EAN on listings. Prices use split euro/cent markup
-(`19<sup>95</sup> €`). Courier €4.50, free from €80, no minimum order; free pickup at the Vilnius (2), Kaunas and
+(`19<sup>95</sup> €`); any other arrangement of numeric fragments (other than a plain `19.95`/`19,95`) is reported
+as an unreadable listing rather than guessed. Each later results page is validated separately: failed, unrecognised,
+empty or fully repeated pages keep the other pages' offers with a warning, and a material shortfall against the
+declared result count is also flagged. Courier €4.50, free from €80, no minimum order; free pickup at the Vilnius (2), Kaunas and
 Utena shops. Web prices are also used as shelf-price estimates for walk-in purchases. The site footer prohibits
 copying its content without consent; Scout only reads search results on demand and links back to the retailer.
 

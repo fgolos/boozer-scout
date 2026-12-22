@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { suggest, type HistoryEntry } from '@/lib/history'
 
 type Props = {
@@ -16,6 +16,16 @@ export default function SearchBox({ initialValue, history, busy, onSearch }: Pro
   const [active, setActive] = useState(-1)
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
+  // Closing is delayed after blur; a refocus or unmount cancels it so it can't close a list reopened later.
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const cancelDelayedClose = () => {
+    clearTimeout(closeTimer.current)
+    closeTimer.current = undefined
+  }
+  useEffect(() => {
+    const timer = closeTimer
+    return () => clearTimeout(timer.current)
+  }, [])
   const matches = value.trim() ? suggest(history, value) : []
   const suggestions = open ? matches : []
 
@@ -57,7 +67,11 @@ export default function SearchBox({ initialValue, history, busy, onSearch }: Pro
             setOpen(true)
             setActive(-1)
           }}
-          onBlur={() => setTimeout(() => setOpen(false), 120)}
+          onFocus={cancelDelayedClose}
+          onBlur={() => {
+            cancelDelayedClose()
+            closeTimer.current = setTimeout(() => setOpen(false), 120)
+          }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') {
               e.preventDefault()

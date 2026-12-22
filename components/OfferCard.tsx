@@ -13,7 +13,6 @@ type Props = {
   onDismiss?: (offer: RankedOffer) => void
   onHideWord?: (word: string) => void
   getHideWordCount: (word: string) => number
-  onAddToBasket?: (offer: RankedOffer) => void
 }
 
 export function Badge({ children, tone = 'gray' }: { children: React.ReactNode; tone?: 'gray' | 'green' | 'amber' | 'red' | 'indigo' }) {
@@ -47,7 +46,7 @@ export function shippingLabel(o: RankedOffer, includeShipping = false): string {
   return `${label}${o.shippingEstimated ? ' (est.)' : ''}`
 }
 
-export const fulfilmentIcon = (channel: 'store' | 'pickup' | 'delivery') => (channel === 'store' ? '🏪' : channel === 'pickup' ? '🏬' : '🚚')
+const fulfilmentIcon = (channel: 'store' | 'pickup' | 'delivery') => (channel === 'store' ? '🏪' : channel === 'pickup' ? '🏬' : '🚚')
 
 function Thumbnail({ imageUrl }: { imageUrl: string | null }) {
   if (!imageUrl) return <span className="text-2xl">🍾</span>
@@ -55,7 +54,7 @@ function Thumbnail({ imageUrl }: { imageUrl: string | null }) {
   return <img src={imageUrl} alt="" loading="lazy" className="max-w-full max-h-full object-contain" />
 }
 
-export function ExternalLinkIcon() {
+function ExternalLinkIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="relative top-px inline-block h-3 w-3 align-baseline">
       <path d="M6 3H3v10h10v-3M9 2h5v5M7 9l7-7" />
@@ -119,7 +118,6 @@ export default function OfferCard({
   onDismiss,
   onHideWord,
   getHideWordCount,
-  onAddToBasket,
 }: Props) {
   const perL = options.includeShipping ? o.effectivePerL : o.shelfPerL
   const bottleTotal = options.includeShipping ? o.effectiveTotal : o.price
@@ -174,21 +172,6 @@ export default function OfferCard({
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {!o.inStock && <Badge tone="red">out of stock</Badge>}
-            {onAddToBasket && (
-              <button
-                type="button"
-                onClick={() => onAddToBasket(o)}
-                title="Add with this size and store selected"
-                aria-label={`Add ${o.title} from ${o.storeName} to basket`}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-indigo-50 hover:text-indigo-700 focus-visible:bg-indigo-50 focus-visible:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-                  <path d="M2.5 4h2l2.25 11.25a1.5 1.5 0 0 0 1.47 1.21h8.34a1.5 1.5 0 0 0 1.45-1.11L19.5 8H5.2" />
-                  <circle cx="8.5" cy="19.5" r="1" />
-                  <circle cx="17" cy="19.5" r="1" />
-                </svg>
-              </button>
-            )}
             {onDismiss && (
               <button
                 type="button"

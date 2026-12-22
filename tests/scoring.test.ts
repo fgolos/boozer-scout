@@ -1,5 +1,5 @@
 import { parseQuery } from '@/lib/match'
-import { DEFAULT_RANK_OPTIONS, heatColor, priceHeat, rankOffers, shippingFor } from '@/lib/scoring'
+import { DEFAULT_RANK_OPTIONS, heatColor, priceHeat, rankOffers } from '@/lib/scoring'
 import { STORES } from '@/lib/stores'
 import type { Offer } from '@/lib/types'
 
@@ -20,24 +20,6 @@ const offer = (o: Partial<Offer>): Offer => ({
   updatedAt: null,
   shelfPriceEstimateEligible: false,
   ...o,
-})
-
-describe('shippingFor', () => {
-  it('is free for offline offers', () => {
-    expect(shippingFor(offer({ channel: 'offline' }))).toBe(0)
-  })
-  it('applies fee below the free threshold and none above', () => {
-    expect(shippingFor(offer({ storeId: 'gerimas', price: 20 }))).toBe(4.99)
-    expect(shippingFor(offer({ storeId: 'gerimas', price: 80 }))).toBe(0)
-  })
-  it('adds small-basket fees', () => {
-    expect(shippingFor(offer({ storeId: 'maxima', price: 20 }))).toBe(6.49)
-    expect(shippingFor(offer({ storeId: 'maxima', price: 50 }))).toBe(2.49)
-  })
-  it('returns null when the fee is unknown', () => {
-    expect(shippingFor(offer({ storeId: 'balticxl', price: 20 }))).toBeNull()
-    expect(shippingFor(offer({ storeId: 'some-shop', price: 20 }))).toBeNull()
-  })
 })
 
 describe('rankOffers', () => {

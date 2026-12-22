@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import type { Offer, SearchStreamEvent, SourceResult } from './types'
 
-/** Fetches `/api/search` and invokes `onEvent` for every NDJSON line; shared by single- and multi-query search hooks. */
-export async function streamSearchEvents(
+/** Fetches `/api/search` and invokes `onEvent` for every NDJSON line. */
+async function streamSearchEvents(
   query: string,
   signal: AbortSignal,
   onEvent: (event: SearchStreamEvent) => void,

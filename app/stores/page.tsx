@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import PageHeader from '@/components/PageHeader'
 import { pickupPlace } from '@/components/OfferCard'
-import { ESTIMATED_DELIVERY_FEE, formatEur } from '@/lib/scoring'
+import { ESTIMATED_DELIVERY_FEE } from '@/lib/fulfilment'
+import { formatEur } from '@/lib/scoring'
 import { SOURCES } from '@/lib/sources'
 import { STORES } from '@/lib/stores'
 
@@ -47,7 +48,7 @@ export default function StoresPage() {
                   <dd className="font-mono">{s.shipping.minOrder != null ? formatEur(s.shipping.minOrder) : '—'}</dd>
                   {s.shipping.smallBasket && (
                     <>
-                      <dt className="text-gray-500">Small basket</dt>
+                      <dt className="text-gray-500">Small order</dt>
                       <dd className="font-mono">
                         +{formatEur(s.shipping.smallBasket.fee)} &lt; {formatEur(s.shipping.smallBasket.under)}
                       </dd>

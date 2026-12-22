@@ -18,7 +18,7 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
 - **One search, many stores** — 12 sources queried in parallel, results stream in live with per-source status.
 - **Fair comparison** — normalises bottle sizes and multipacks, ranks offers by €/L or €/bottle across
   purchase channels; optionally include delivery costs, and see
-  free-delivery order thresholds (not the amount left to add), minimum orders and small-basket fees.
+  free-delivery order thresholds (not the amount left to add), minimum orders and small-order surcharges.
 - **Best picks** — a "Best value" hero card plus "Cheapest bottle" (full-size) at a glance; €/L heat bars on
   every offer. Cards pair the prominent €/L comparison with a clearly readable bottle or pack price and
   its volume, and show discounts without repeating product details.
@@ -41,7 +41,7 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
   With delivery enabled, both prices include the applicable delivery or local pickup fee; fulfilment chips
   identify included delivery fees rather than suggesting another charge. In-store prices stay unchanged.
 - **Pickup aware** — set your city in the shared header's **Settings** menu (default Vilnius, remembered).
-  The preference applies to search and basket without a city picker in either page's controls.
+  The preference applies to search without a separate city picker in the results controls.
   Where a shop has a click & collect point in
   your city (e.g. IKI, Maxima/Barbora, Baltic XL, Rimi, Bottlery, Amber Drinks, Vynomeka) the free pickup is used for ranking;
   pickup elsewhere is shown ("free pickup only in Kaunas") but not counted. Where there is no pickup point in your
@@ -56,44 +56,13 @@ decisions; later proposals remain in the roadmap. Work on one issue per dedicate
   Suggestions open only when editing or pressing ArrowDown, not when focusing an unchanged query or opening results.
   The search field's clear button works on desktop and mobile, keeps the input focused and leaves current results
   visible until another search is submitted.
-- **Basket optimiser (`/basket`)** — add a shopping list of bottles and get the cheapest way to buy all of them,
-  split across stores. Honors each store's free-delivery threshold, minimum order and click & collect, and treats
-  a chain's online and in-store (shelf) prices as separate options. Shows the cheapest split plus a fewer-parcels
-  alternative when it costs little extra, every known store and price per bottle (not just the chosen one), and
-  direct links to each product/store. Each item's size chips toggle one or more allowed bottle sizes;
-  offers outside that set are excluded. **Any size**
-  selects the best shelf €/L offer per store/channel (using the full volume for multipacks), with lower
-  purchase price breaking ties. Known volumes rank ahead of unknown volumes; unknown-volume offers remain
-  available under Any size only. Plans then minimise the total purchase cost including delivery/pickup,
-  not the basket's combined €/L. Unavailable sizes are never silently substituted, and partial plans are
-  labelled explicitly. Each item is a single expandable card with search-style size chips and quantity
-  controls (minimum one). Flexible size chips keep all selected sizes (e.g. **700 ml / 1 L**); Any size
-  leaves sizes unrestricted. Multiple sizes use the same best shelf €/L selection per store as Any size,
-  but only among the allowed sizes. Saved selections survive reloads, and unavailable sizes are retained
-  rather than silently substituted.
-  Search and basket text-entry actions compare matching products across stores and sizes (or the selected flexible size set).
-  Search results use a compact cart button to add the product shown on that card; its accessible label names the product and store.
-  It adds the current search query as a flexible basket item, preselecting the clicked retailer and known bottle size.
-  Those preferences remain editable through the basket's size chips and store dropdown; an unknown size leaves size
-  unrestricted. Matching uses the query within the selected size/store preferences rather than locking the clicked
-  listing's identity, and unavailable preferences are not relaxed automatically. Basket summaries use a consistent
-  size · store label, show the name of a sole matching store, and visually select a sole size without saving a
-  constraint. They omit Any size/Any store choices when only one matching option is available. Existing exact
-  selections migrate to flexible preferences while preserving their query, quantity, retailer and size constraints;
-  missing retailer/size preferences default to the recorded origin and product volume. Plan lines use the selected
-  offer's actual product title. Store offers use a compact
-  table: bottle/pack volume, bottle/pack price, and a prominent €/L column, with product links on
-  store names and units in the headers rather than every row.
-  Quantities count bottles, or complete packs for multipack offers; each line's
-  entire quantity comes from one store. Line totals use the requested quantity. The basket, selected sizes
-  and quantities persist across visits, like search history. Plan cards align item amounts, fulfilment fees and the
-  final store total in one right-hand column, reading top to bottom without repeating the goods subtotal or per-bottle price.
-  Product lines show
-  the requested quantity and line total; the offer table keeps per-bottle/pack prices regardless of quantity.
-  The **⋯** actions menu beside Add offers **Expand all**, **Collapse all**, and a separated **Clear basket**.
-  Bulk expansion controls affect only item details, not quantities, size selections or purchase plans.
-  Fulfilment labels retain the selected delivery, pickup or in-store route even when its fee is zero.
 - **Caching** — results are cached per source for 12 h (prices don't change often); "Refresh prices" bypasses it.
+
+**Basket retired ([#20](https://github.com/fgolos/boozer-scout/issues/20)).** The `/basket` optimiser and the
+result-card add buttons have been removed; old `/basket` links redirect to search. Baskets saved in the browser under
+`boozer-scout:basket` are left untouched but are no longer readable through the app. Multi-product planning is
+intended to move into Boozer conversations ([fgolos/boozer#45](https://github.com/fgolos/boozer/issues/45)); the
+per-retailer fee, threshold and pickup rules it needs stay in `lib/fulfilment.ts`.
 
 ## Data sources
 
@@ -253,6 +222,11 @@ ranking, filters, matching run client-side (lib/match.ts, lib/scoring.ts)
 
 - Each adapter exports a pure `parseX()` function (unit tested against fixtures) and a `search()` that
   fetches with a 10 s timeout. A failing store never breaks the search — it just shows as ✗.
+- Delivery, pickup, minimum-order and free-delivery rules are pure functions in `lib/fulfilment.ts`, driven by the
+  retailer policies in `lib/stores.ts`; ranking in `lib/scoring.ts` applies them per offer.
+- The search engine (`lib/search.ts`, adapters, matching, ranking, fulfilment and health checks) has no React,
+  Next.js or browser-storage dependencies. See [BOOZER-MIGRATION.md](./BOOZER-MIGRATION.md) for what moving it
+  into Boozer involves.
 - The cache sits behind a small `Cache` interface so it can be swapped for Redis / Supabase when deployed. Results
   keep their source warnings on cache hits, and an empty result that came with a warning (e.g. unreadable listings)
   is not cached, so it can't pose as a trustworthy "no results".
